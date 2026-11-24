@@ -1,0 +1,79 @@
+import pytest
+from starlette.testclient import TestClient
+
+from mcp_gateway.app import create_app
+from mcp_gateway.config import Settings
+
+ISSUER = "https://gateway.example.com"
+RESOURCE = f"{ISSUER}/crm/mcp"
+METADATA = f"{ISSUER}/.well-known/oauth-protected-resource/crm/mcp"
+
+
+@pytest.fixture
+def app():
+	return create_app(
+		Settings(issuer=ISSUER, keys={"k1": b"k" * 32}, current_key="k1", openai_challenge="abc")
+	)
+
+
+@pytest.fixture
+def client(app):
+	return TestClient(app)
+
+
+def access_token(app, audience=RESOURCE, purpose="access"):
+	return app.state.sealer.seal(purpose, {"aud": audience}, ttl=60)
+
+
+def test_health(client):
+	assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_authorization_server_metadata(client):
+	metadata = client.get("/.well-known/oauth-authorization-server").json()
+	assert metadata["issuer"] == ISSUER
+	assert metadata["code_challenge_methods_supported"] == ["S256"]
+	assert metadata["client_id_metadata_document_supported"] is True
+	assert "none" in metadata["token_endpoint_auth_methods_supported"]
+
+
+def test_protected_resource_metadata(client):
+	metadata = client.get("/.well-known/oauth-protected-resource/crm/mcp").json()
+	assert metadata["resource"] == RESOURCE
+	assert metadata["authorization_servers"] == [ISSUER]
+
+
+def test_unknown_app_is_not_found(client):
+	assert client.get("/.well-known/oauth-protected-resource/nope/mcp").status_code == 404
+	assert client.post("/nope/mcp", json={}).status_code == 404
+
+
+def test_openai_challenge(client):
+	assert client.get("/.well-known/openai-apps-challenge").text == "abc"
+
+
+def test_mcp_without_token_asks_to_sign_in(client):
+	response = client.post("/crm/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	assert response.status_code == 401
+	assert response.headers["www-authenticate"] == f'Bearer resource_metadata="{METADATA}", scope="crm"'
+
+
+def test_mcp_refuses_tokens_it_did_not_make_for_this_app(app, client):
+	for token in (
+		"someone-elses-token",
+		access_token(app, audience=f"{ISSUER}/helpdesk/mcp"),
+		access_token(app, purpose="refresh"),
+	):
+		response = client.post("/crm/mcp", json={}, headers={"Authorization": f"Bearer {token}"})
+		assert response.status_code == 401
+		assert 'error="invalid_token"' in response.headers["www-authenticate"]
+
+
+def test_mcp_accepts_its_own_access_token(app, client):
+	response = client.post("/crm/mcp", json={}, headers={"Authorization": f"Bearer {access_token(app)}"})
+	assert response.status_code == 200
+
+
+def test_mcp_get_and_head(client):
+	assert client.get("/crm/mcp").status_code == 405
+	assert client.head("/crm/mcp").status_code == 200
