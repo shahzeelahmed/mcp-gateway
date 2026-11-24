@@ -44,6 +44,7 @@ def routes() -> list[Route]:
 		Route("/health", health),
 		Route("/.well-known/oauth-authorization-server", authorization_server),
 		Route("/.well-known/oauth-protected-resource/{app}/mcp", protected_resource),
+		Route("/{app}/oauth-protected-resource", protected_resource),
 		Route("/.well-known/openai-apps-challenge", openai_challenge),
 		Route("/register", register_client, methods=["POST"]),
 		Route("/authorize", authorize, methods=["GET", "POST"]),
