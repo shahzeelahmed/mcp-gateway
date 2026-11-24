@@ -1,13 +1,13 @@
 import base64
 import binascii
 import json
-from importlib.metadata import version as package_version
 
 import httpx
 from jsonschema import Draft202012Validator
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from mcp_gateway import __version__
 from mcp_gateway.apps import App
 from mcp_gateway.responses import clean, plain_text
 from mcp_gateway.sites import MCP_PATH, InvalidSite, ensure_public, site_url
@@ -146,7 +146,7 @@ def initialize(app: App, params: dict) -> dict:
 
 
 def server_configuration(app: App) -> dict:
-	server = {"name": app.name, "version": package_version("mcp-gateway")}
+	server = {"name": app.name, "version": __version__}
 	return {"serverInfo": server, "instructions": app.instructions}
 
 
