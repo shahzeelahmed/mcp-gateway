@@ -6,7 +6,7 @@ from mcp_gateway.config import Settings
 
 ISSUER = "https://gateway.example.com"
 RESOURCE = f"{ISSUER}/crm/mcp"
-METADATA = f"{ISSUER}/.well-known/oauth-protected-resource/crm/mcp"
+METADATA = f"{ISSUER}/crm/oauth-protected-resource"
 
 
 @pytest.fixture
@@ -41,6 +41,10 @@ def test_protected_resource_metadata(client):
 	metadata = client.get("/.well-known/oauth-protected-resource/crm/mcp").json()
 	assert metadata["resource"] == RESOURCE
 	assert metadata["authorization_servers"] == [ISSUER]
+
+
+def test_protected_resource_metadata_outside_well_known(client):
+	assert client.get("/crm/oauth-protected-resource").json()["resource"] == RESOURCE
 
 
 def test_unknown_app_is_not_found(client):
