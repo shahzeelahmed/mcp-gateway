@@ -47,6 +47,12 @@ frappe.get_doc(
 ).insert(set_name="mcp-gateway")
 ```
 
+## Tools
+
+Each app has a fixed list of tools in `tools.py`, each mapped onto a tool of the site's own MCP server (Frappe v16). The gateway answers `initialize`, `server/discover`, `ping` and `tools/list` itself, in both MCP versions Frappe supports, and forwards only `tools/call`. Arguments are checked against the tool's schema first, so a call outside the app's tools never reaches the site. Responses drop internal fields and turn HTML into plain text.
+
+CRM has 10 tools and no delete: list, get and count records, record fields, activity, create and update records, add a comment, convert a lead to a deal, add a contact to a deal.
+
 ## Test
 
 ```bash
