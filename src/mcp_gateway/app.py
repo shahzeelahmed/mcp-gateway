@@ -1,0 +1,100 @@
+from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
+from starlette.requests import Request
+from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.routing import Route
+
+from mcp_gateway.apps import APPS, App
+from mcp_gateway.config import Settings, load_settings
+from mcp_gateway.metadata import (
+	authorization_server_metadata,
+	protected_resource_metadata,
+	resource_metadata_url,
+	resource_url,
+)
+from mcp_gateway.tokens import InvalidToken, Sealer
+
+INVALID_REQUEST = -32600
+METHOD_NOT_FOUND = -32601
+
+
+def create_app(settings: Settings | None = None) -> Starlette:
+	settings = settings or load_settings()
+	app = Starlette(routes=routes())
+	app.state.settings = settings
+	app.state.sealer = Sealer(settings.keys, settings.current_key)
+	return app
+
+
+def routes() -> list[Route]:
+	return [
+		Route("/health", health),
+		Route("/.well-known/oauth-authorization-server", authorization_server),
+		Route("/.well-known/oauth-protected-resource/{app}/mcp", protected_resource),
+		Route("/.well-known/openai-apps-challenge", openai_challenge),
+		Route("/{app}/mcp", mcp, methods=["GET", "HEAD", "POST"]),
+	]
+
+
+async def health(request: Request) -> Response:
+	return JSONResponse({"status": "ok"})
+
+
+async def authorization_server(request: Request) -> Response:
+	return JSONResponse(authorization_server_metadata(request.app.state.settings, list(APPS.values())))
+
+
+async def protected_resource(request: Request) -> Response:
+	app = get_app(request)
+	return JSONResponse(protected_resource_metadata(request.app.state.settings, app))
+
+
+async def openai_challenge(request: Request) -> Response:
+	challenge = request.app.state.settings.openai_challenge
+	return PlainTextResponse(challenge) if challenge else PlainTextResponse("Not Found", 404)
+
+
+async def mcp(request: Request) -> Response:
+	"""MCP endpoint. Every POST needs an access token made by this gateway for this app."""
+	app = get_app(request)
+	if request.method == "HEAD":
+		return Response()
+	if request.method == "GET":
+		return Response(status_code=405, headers={"Allow": "POST"})
+	try:
+		access_claims(request, app)
+	except InvalidToken:
+		return unauthorized(request, app)
+	return jsonrpc_error(None, METHOD_NOT_FOUND, f"{app.name} tools are not available yet")
+
+
+def access_claims(request: Request, app: App) -> dict:
+	"""The access token's claims, if it is ours, current, and made for this app's endpoint."""
+	scheme, _, token = request.headers.get("authorization", "").partition(" ")
+	if scheme.lower() != "bearer" or not token:
+		raise InvalidToken
+	claims = request.app.state.sealer.open("access", token.strip())
+	if claims.get("aud") != resource_url(request.app.state.settings, app):
+		raise InvalidToken
+	return claims
+
+
+def unauthorized(request: Request, app: App) -> Response:
+	settings = request.app.state.settings
+	challenge = f'Bearer resource_metadata="{resource_metadata_url(settings, app)}", scope="{app.scope}"'
+	if request.headers.get("authorization"):
+		challenge += ', error="invalid_token"'
+	response = jsonrpc_error(None, INVALID_REQUEST, "Authentication required", status=401)
+	response.headers["WWW-Authenticate"] = challenge
+	return response
+
+
+def jsonrpc_error(request_id, code: int, message: str, status: int = 200) -> Response:
+	body = {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
+	return JSONResponse(body, status_code=status)
+
+
+def get_app(request: Request) -> App:
+	if app := APPS.get(request.path_params["app"]):
+		return app
+	raise HTTPException(404)
