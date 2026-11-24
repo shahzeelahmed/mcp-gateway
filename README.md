@@ -19,8 +19,33 @@ uv run uvicorn mcp_gateway.app:create_app --factory
 | --- | --- | --- |
 | `GATEWAY_ISSUER` | Yes | Public origin, such as `https://connect.frappe.cloud`. https except on localhost. |
 | `GATEWAY_KEYS` | Yes | `kid:key,kid:key`, newest first. Each key is 32 random bytes, base64url. Keep the previous key while its tokens are alive. |
+| `GATEWAY_SITE_DOMAINS` | No | Domains a site address may be under, comma separated. Default `frappe.cloud`. |
+| `GATEWAY_CIMD_HOSTS` | No | Hosts allowed to identify a client by metadata document URL. Default `chatgpt.com,claude.ai`. |
 | `GATEWAY_OPENAI_CHALLENGE` | No | Token served at `/.well-known/openai-apps-challenge` |
 | `GATEWAY_DOCS_URL`, `GATEWAY_PRIVACY_URL`, `GATEWAY_TERMS_URL` | No | Links in the protected resource metadata |
+
+## Sign in
+
+1. ChatGPT or Claude registers (stateless) or sends a metadata document URL, then opens `/authorize`.
+2. The person allows the app and types their site address.
+3. The gateway sends them to the site's own OAuth with the site's `mcp-gateway` client and its own PKCE pair, keeping the request in an encrypted cookie.
+4. `/site/callback` checks the state against the cookie and hands the AI app a sealed code.
+5. `/token` checks the AI app's PKCE verifier, swaps the site code at the site, and returns the site's tokens locked inside the gateway's own.
+
+Every site needs a public OAuth client named `mcp-gateway` whose only redirect URI is `<GATEWAY_ISSUER>/site/callback`. Until the app creates it, add it from the site's console:
+
+```python
+frappe.get_doc(
+	doctype="OAuth Client",
+	app_name="AI apps",
+	redirect_uris="https://<gateway>/site/callback",
+	default_redirect_uri="https://<gateway>/site/callback",
+	grant_type="Authorization Code",
+	response_type="Code",
+	token_endpoint_auth_method="None",
+	scopes="all",
+).insert(set_name="mcp-gateway")
+```
 
 ## Test
 
