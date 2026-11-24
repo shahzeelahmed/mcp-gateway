@@ -8,6 +8,7 @@ from starlette.routing import Route
 from mcp_gateway.apps import APPS, App
 from mcp_gateway.clients import ClientResolver
 from mcp_gateway.config import Settings, load_settings
+from mcp_gateway.mcp import SiteRejectedToken, handle
 from mcp_gateway.metadata import (
 	authorization_server_metadata,
 	protected_resource_metadata,
@@ -19,7 +20,6 @@ from mcp_gateway.sites import Resolver, resolve_host
 from mcp_gateway.tokens import InvalidToken, Sealer
 
 INVALID_REQUEST = -32600
-METHOD_NOT_FOUND = -32601
 
 
 SITE_TIMEOUT = 8
@@ -80,10 +80,9 @@ async def mcp(request: Request) -> Response:
 	if request.method == "GET":
 		return Response(status_code=405, headers={"Allow": "POST"})
 	try:
-		access_claims(request, app)
-	except InvalidToken:
+		return await handle(request, app, access_claims(request, app))
+	except InvalidToken, SiteRejectedToken:
 		return unauthorized(request, app)
-	return jsonrpc_error(None, METHOD_NOT_FOUND, f"{app.name} tools are not available yet")
 
 
 def access_claims(request: Request, app: App) -> dict:
