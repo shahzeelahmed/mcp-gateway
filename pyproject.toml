@@ -1,0 +1,38 @@
+[project]
+name = "mcp-gateway"
+version = "0.1.0"
+description = "One MCP address for ChatGPT and Claude that forwards each user to their own Frappe site"
+authors = [
+    { name = "shahzeelahmed", email = "ahmedshahzeel@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "cryptography>=50.0.2",
+    "httpx>=0.28.1",
+    "joserfc>=1.8.0",
+    "starlette>=1.10.0",
+    "uvicorn>=0.54.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.18,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.format]
+indent-style = "tab"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "W191"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
