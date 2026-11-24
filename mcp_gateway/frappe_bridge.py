@@ -1,0 +1,86 @@
+import io
+from urllib.parse import urlencode
+
+import frappe
+from a2wsgi import ASGIMiddleware
+from frappe.utils import get_url
+from werkzeug.wrappers import Response
+
+from mcp_gateway.routing import OAUTH_OVERRIDES, is_app_path, is_gateway_path, settings_from_site_config
+
+SERVICE_USER = "mcp-gateway@service.invalid"
+_apps: dict[str, ASGIMiddleware] = {}
+
+
+def gateway() -> ASGIMiddleware:
+	"""The gateway app for this site, built once per process."""
+	site = frappe.local.site
+	if site not in _apps:
+		from mcp_gateway.app import create_app
+
+		_apps[site] = ASGIMiddleware(create_app(settings_from_site_config(frappe.conf, get_url())))
+	return _apps[site]
+
+
+def forward(path: str) -> Response:
+	"""Run the request through the gateway at `path`. Frappe may have read the body already."""
+	request = frappe.request
+	body = request.get_data(cache=True) or urlencode(list(request.form.items(multi=True))).encode()
+	environ = dict(request.environ)
+	environ.update({"PATH_INFO": path, "wsgi.input": io.BytesIO(body), "CONTENT_LENGTH": str(len(body))})
+	return Response.from_app(gateway(), environ)
+
+
+class GatewayPage:
+	"""Page renderer for the gateway's own paths, such as `/crm/mcp` and `/site/callback`."""
+
+	def __init__(self, path: str, http_status_code: int | None = None):
+		self.path = path.strip("/")
+
+	def can_render(self) -> bool:
+		return is_gateway_path(self.path)
+
+	def render(self) -> Response:
+		return forward(f"/{self.path}")
+
+
+def allow_gateway_tokens():
+	"""Frappe refuses a bearer token it did not issue. On an app's MCP path the gateway checks its own,
+	so the request runs as a user with no roles."""
+	authorization = frappe.get_request_header("Authorization", "")
+	if frappe.session.user != "Guest" or not authorization.lower().startswith("bearer "):
+		return
+	if is_app_path(frappe.request.path):
+		frappe.set_user(SERVICE_USER)
+
+
+def oauth_endpoint(name: str):
+	@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+	def endpoint(*args, **kwargs):
+		return forward(OAUTH_OVERRIDES[name])
+
+	endpoint.__name__ = name
+	return endpoint
+
+
+authorize = oauth_endpoint("authorize")
+get_token = oauth_endpoint("get_token")
+revoke_token = oauth_endpoint("revoke_token")
+register_client = oauth_endpoint("register_client")
+
+
+def after_install():
+	"""A user with no roles for gateway requests, and the site's OAuth discovery pointing at the gateway."""
+	if not frappe.db.exists("User", SERVICE_USER):
+		frappe.get_doc(
+			doctype="User",
+			email=SERVICE_USER,
+			first_name="MCP Gateway",
+			user_type="Website User",
+			send_welcome_email=0,
+		).insert(ignore_permissions=True)
+	settings = frappe.get_single("OAuth Settings")
+	settings.show_auth_server_metadata = 1
+	settings.enable_dynamic_client_registration = 1
+	settings.show_protected_resource_metadata = 0
+	settings.save(ignore_permissions=True)
