@@ -1,0 +1,53 @@
+import base64
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+KEY_BYTES = 32
+
+
+@dataclass(frozen=True)
+class Settings:
+	issuer: str
+	keys: dict[str, bytes]
+	current_key: str
+	openai_challenge: str | None = None
+	docs_url: str | None = None
+	privacy_url: str | None = None
+	terms_url: str | None = None
+
+
+def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
+	"""Read settings from `GATEWAY_*` environment variables."""
+	keys = parse_keys(env.get("GATEWAY_KEYS", ""))
+	return Settings(
+		issuer=parse_issuer(env.get("GATEWAY_ISSUER", "")),
+		keys=keys,
+		current_key=next(iter(keys)),
+		openai_challenge=env.get("GATEWAY_OPENAI_CHALLENGE") or None,
+		docs_url=env.get("GATEWAY_DOCS_URL") or None,
+		privacy_url=env.get("GATEWAY_PRIVACY_URL") or None,
+		terms_url=env.get("GATEWAY_TERMS_URL") or None,
+	)
+
+
+def parse_issuer(issuer: str) -> str:
+	"""The public origin, https except on localhost."""
+	issuer = issuer.rstrip("/")
+	if issuer.startswith("https://") or issuer.startswith("http://localhost"):
+		return issuer
+	raise ValueError("GATEWAY_ISSUER must be an https origin")
+
+
+def parse_keys(value: str) -> dict[str, bytes]:
+	"""`kid:base64url,kid:base64url`, newest first. Each key is 32 random bytes."""
+	keys = {}
+	for entry in filter(None, (part.strip() for part in value.split(","))):
+		kid, _, encoded = entry.partition(":")
+		key = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+		if not kid or len(key) != KEY_BYTES:
+			raise ValueError(f"GATEWAY_KEYS entry {kid!r} must be kid:<32 bytes, base64url>")
+		keys[kid] = key
+	if not keys:
+		raise ValueError("GATEWAY_KEYS is required")
+	return keys
