@@ -10,6 +10,7 @@ dependencies = [
     "cryptography>=50.0.2",
     "httpx>=0.28.1",
     "joserfc>=1.8.0",
+    "jsonschema>=4.26.0",
     "python-multipart>=0.0.34",
     "starlette>=1.10.0",
     "uvicorn>=0.54.0",
