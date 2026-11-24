@@ -2,6 +2,7 @@ import base64
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 KEY_BYTES = 32
 
@@ -46,11 +47,16 @@ def parse_list(value: str) -> tuple[str, ...]:
 
 
 def parse_issuer(issuer: str) -> str:
-	"""The public origin, https except on localhost."""
+	"""The public origin, https except on localhost and `*.localhost` dev sites."""
 	issuer = issuer.rstrip("/")
-	if issuer.startswith("https://") or issuer.startswith("http://localhost"):
+	host = urlsplit(issuer).hostname or ""
+	if issuer.startswith("https://") or (issuer.startswith("http://") and is_local(host)):
 		return issuer
 	raise ValueError("GATEWAY_ISSUER must be an https origin")
+
+
+def is_local(host: str) -> bool:
+	return host == "localhost" or host.endswith(".localhost")
 
 
 def parse_keys(value: str) -> dict[str, bytes]:
