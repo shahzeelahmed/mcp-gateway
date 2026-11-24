@@ -1,3 +1,4 @@
+import httpx
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
@@ -5,6 +6,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 
 from mcp_gateway.apps import APPS, App
+from mcp_gateway.clients import ClientResolver
 from mcp_gateway.config import Settings, load_settings
 from mcp_gateway.metadata import (
 	authorization_server_metadata,
@@ -12,17 +14,28 @@ from mcp_gateway.metadata import (
 	resource_metadata_url,
 	resource_url,
 )
+from mcp_gateway.oauth import authorize, register_client, revoke, site_callback, token
+from mcp_gateway.sites import Resolver, resolve_host
 from mcp_gateway.tokens import InvalidToken, Sealer
 
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 
 
-def create_app(settings: Settings | None = None) -> Starlette:
+SITE_TIMEOUT = 8
+
+
+def create_app(
+	settings: Settings | None = None, http: httpx.AsyncClient | None = None, resolver: Resolver | None = None
+) -> Starlette:
+	"""`http` and `resolver` reach the network: tests pass fakes."""
 	settings = settings or load_settings()
 	app = Starlette(routes=routes())
 	app.state.settings = settings
 	app.state.sealer = Sealer(settings.keys, settings.current_key)
+	app.state.http = http or httpx.AsyncClient(timeout=SITE_TIMEOUT, follow_redirects=False)
+	app.state.resolver = resolver or resolve_host
+	app.state.clients = ClientResolver(app.state.sealer, app.state.http, settings.cimd_hosts)
 	return app
 
 
@@ -32,6 +45,11 @@ def routes() -> list[Route]:
 		Route("/.well-known/oauth-authorization-server", authorization_server),
 		Route("/.well-known/oauth-protected-resource/{app}/mcp", protected_resource),
 		Route("/.well-known/openai-apps-challenge", openai_challenge),
+		Route("/register", register_client, methods=["POST"]),
+		Route("/authorize", authorize, methods=["GET", "POST"]),
+		Route("/site/callback", site_callback),
+		Route("/token", token, methods=["POST"]),
+		Route("/revoke", revoke, methods=["POST"]),
 		Route("/{app}/mcp", mcp, methods=["GET", "HEAD", "POST"]),
 	]
 
