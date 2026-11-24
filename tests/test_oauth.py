@@ -1,0 +1,292 @@
+import re
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import pytest
+from starlette.testclient import TestClient
+
+from mcp_gateway.app import create_app
+from mcp_gateway.config import Settings
+from mcp_gateway.oauth import pkce_challenge
+from mcp_gateway.sites import AUTHORIZE_PATH, REVOKE_PATH, TOKEN_PATH
+
+ISSUER = "https://gateway.example.com"
+RESOURCE = f"{ISSUER}/crm/mcp"
+SITE = "acme.frappe.cloud"
+REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+CHATGPT = "https://chatgpt.com/oauth/client.json"
+VERIFIER = "v" * 50
+
+
+class FakeSite:
+	"""A CRM site's OAuth endpoints. Codes and refresh tokens work once, as on Frappe."""
+
+	def __init__(self):
+		self.requests = []
+		self.codes = {"site-code"}
+		self.refresh_tokens = {"site-refresh-1"}
+
+	def __call__(self, request: httpx.Request) -> httpx.Response:
+		self.requests.append(request)
+		if request.url.host == "chatgpt.com":
+			return httpx.Response(
+				200, json={"client_id": CHATGPT, "client_name": "ChatGPT", "redirect_uris": [REDIRECT]}
+			)
+		form = parse_qs(request.content.decode())
+		if request.url.path == REVOKE_PATH:
+			return httpx.Response(200)
+		return self.token(form)
+
+	def token(self, form: dict) -> httpx.Response:
+		used = form.get("code", form.get("refresh_token"))[0]
+		pool = self.codes if "code" in form else self.refresh_tokens
+		if used not in pool:
+			return httpx.Response(400, json={"error": "invalid_grant"})
+		pool.discard(used)
+		count = len(self.requests)
+		self.refresh_tokens.add(f"site-refresh-{count}")
+		body = {
+			"access_token": f"site-access-{count}",
+			"refresh_token": f"site-refresh-{count}",
+			"expires_in": 3600,
+		}
+		return httpx.Response(200, json=body)
+
+	def last_form(self) -> dict:
+		return {key: values[0] for key, values in parse_qs(self.requests[-1].content.decode()).items()}
+
+
+async def public(host):
+	return ["93.184.216.34"]
+
+
+async def private(host):
+	return ["10.0.0.5"]
+
+
+@pytest.fixture
+def site():
+	return FakeSite()
+
+
+def make_client(site, resolver=public):
+	settings = Settings(issuer=ISSUER, keys={"k1": b"k" * 32}, current_key="k1")
+	app = create_app(settings, http=httpx.AsyncClient(transport=httpx.MockTransport(site)), resolver=resolver)
+	return TestClient(app, base_url=ISSUER, follow_redirects=False)
+
+
+@pytest.fixture
+def client(site):
+	return make_client(site)
+
+
+def registered(client) -> str:
+	return client.post("/register", json={"client_name": "Claude", "redirect_uris": [REDIRECT]}).json()[
+		"client_id"
+	]
+
+
+def authorize_params(client_id: str, **overrides) -> dict:
+	params = {
+		"response_type": "code",
+		"client_id": client_id,
+		"redirect_uri": REDIRECT,
+		"state": "xyz",
+		"code_challenge": pkce_challenge(VERIFIER),
+		"code_challenge_method": "S256",
+		"resource": RESOURCE,
+		"scope": "crm",
+	}
+	return params | overrides
+
+
+def consent_token(page) -> str:
+	return re.search(r'name="consent" value="([^"]+)"', page.text).group(1)
+
+
+def query(response) -> dict:
+	return {key: values[0] for key, values in parse_qs(urlsplit(response.headers["location"]).query).items()}
+
+
+def approve(client, site_address=SITE, action="allow", client_id=None):
+	page = client.get("/authorize", params=authorize_params(client_id or registered(client)))
+	return client.post(
+		"/authorize", data={"consent": consent_token(page), "site": site_address, "action": action}
+	)
+
+
+def sign_in(client) -> tuple[str, str]:
+	"""Runs the browser part. Returns the client ID and the code ChatGPT or Claude would receive."""
+	client_id = registered(client)
+	sent_to_site = approve(client, client_id=client_id)
+	back = client.get("/site/callback", params={"code": "site-code", "state": query(sent_to_site)["state"]})
+	return client_id, query(back)["code"]
+
+
+def exchange(client, client_id, code, verifier=VERIFIER):
+	form = {"grant_type": "authorization_code", "code": code, "client_id": client_id}
+	form |= {"redirect_uri": REDIRECT, "code_verifier": verifier, "resource": RESOURCE}
+	return client.post("/token", data=form)
+
+
+def test_registration_refuses_other_return_addresses(client):
+	response = client.post("/register", json={"redirect_uris": ["https://evil.example.com/callback"]})
+	assert response.status_code == 400
+
+
+def test_unknown_client_or_return_address_never_redirects(client):
+	for params in (authorize_params("someone"), authorize_params(registered(client), redirect_uri=CHATGPT)):
+		response = client.get("/authorize", params=params)
+		assert response.status_code == 400
+		assert "location" not in response.headers
+
+
+def test_request_without_pkce_goes_back_with_an_error(client):
+	response = client.get(
+		"/authorize", params=authorize_params(registered(client), code_challenge_method="plain")
+	)
+	assert query(response) == {"error": "invalid_request", "state": "xyz", "iss": ISSUER}
+
+
+def test_consent_page_names_the_app_and_cannot_be_framed(client):
+	page = client.get("/authorize", params=authorize_params(registered(client)))
+	assert "Allow Claude to use Frappe CRM?" in page.text
+	assert "claude.ai" in page.text
+	assert page.headers["x-frame-options"] == "DENY"
+	assert "__Host-gw_consent" in page.headers["set-cookie"]
+
+
+def test_consent_from_another_browser_is_refused(client, site):
+	page = client.get("/authorize", params=authorize_params(registered(client)))
+	response = make_client(site).post(
+		"/authorize", data={"consent": consent_token(page), "site": SITE, "action": "allow"}
+	)
+	assert response.status_code == 400
+	assert "location" not in response.headers
+
+
+def test_cancel_goes_back_with_access_denied(client):
+	assert query(approve(client, action="cancel")) == {
+		"error": "access_denied",
+		"state": "xyz",
+		"iss": ISSUER,
+	}
+
+
+@pytest.mark.parametrize(
+	"address", ["evil.example.com", "frappe.cloud", "acme.frappe.cloud:8443", "acme.frappe.cloud/x"]
+)
+def test_only_allowed_site_addresses(client, address):
+	response = approve(client, site_address=address)
+	assert response.status_code == 400
+	assert "Enter your site address" in response.text
+
+
+def test_site_on_a_private_network_is_refused(site):
+	assert approve(make_client(site, resolver=private)).status_code == 400
+
+
+def test_allow_sends_the_person_to_their_site(client):
+	response = approve(client, site_address="https://Acme.frappe.cloud/")
+	location = urlsplit(response.headers["location"])
+	assert (location.scheme, location.hostname, location.path) == ("https", SITE, AUTHORIZE_PATH)
+	sent = query(response)
+	assert sent["client_id"] == "mcp-gateway"
+	assert sent["redirect_uri"] == f"{ISSUER}/site/callback"
+	assert sent["code_challenge_method"] == "S256"
+	assert "__Host-gw_flow" in response.headers["set-cookie"]
+
+
+def test_callback_with_another_state_is_refused(client):
+	approve(client)
+	response = client.get("/site/callback", params={"code": "site-code", "state": "forged"})
+	assert response.status_code == 400
+
+
+def test_callback_without_the_flow_cookie_is_refused(client, site):
+	state = query(approve(client))["state"]
+	assert (
+		make_client(site).get("/site/callback", params={"code": "site-code", "state": state}).status_code
+		== 400
+	)
+
+
+def test_callback_works_once(client):
+	state = query(approve(client))["state"]
+	assert client.get("/site/callback", params={"code": "site-code", "state": state}).status_code == 302
+	assert client.get("/site/callback", params={"code": "site-code", "state": state}).status_code == 400
+
+
+def test_denied_on_the_site_goes_back_with_access_denied(client):
+	state = query(approve(client))["state"]
+	response = client.get("/site/callback", params={"error": "access_denied", "state": state})
+	assert query(response) == {"error": "access_denied", "state": "xyz", "iss": ISSUER}
+
+
+def test_code_exchange_gives_a_working_access_token(client, site):
+	client_id, code = sign_in(client)
+	tokens = exchange(client, client_id, code).json()
+	sent = site.last_form()
+	assert sent["code"] == "site-code"
+	assert sent["client_id"] == "mcp-gateway"
+	assert sent["redirect_uri"] == f"{ISSUER}/site/callback"
+	assert tokens["token_type"] == "Bearer"
+	assert "site-access" not in tokens["access_token"]
+	headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+	assert client.post("/crm/mcp", json={}, headers=headers).status_code == 200
+
+
+def test_site_gets_the_verifier_for_the_challenge_it_was_sent(client, site):
+	client_id = registered(client)
+	sent_to_site = approve(client, client_id=client_id)
+	back = client.get("/site/callback", params={"code": "site-code", "state": query(sent_to_site)["state"]})
+	exchange(client, client_id, query(back)["code"])
+	assert pkce_challenge(site.last_form()["code_verifier"]) == query(sent_to_site)["code_challenge"]
+
+
+def test_wrong_verifier_or_client_is_refused(client):
+	client_id, code = sign_in(client)
+	assert exchange(client, client_id, code, verifier="w" * 50).json() == {"error": "invalid_grant"}
+	assert exchange(client, registered(client), code).json() == {"error": "invalid_grant"}
+
+
+def test_a_code_works_once(client):
+	client_id, code = sign_in(client)
+	assert exchange(client, client_id, code).status_code == 200
+	assert exchange(client, client_id, code).json() == {"error": "invalid_grant"}
+
+
+def test_refresh_rotates_and_a_used_refresh_token_is_refused(client):
+	client_id, code = sign_in(client)
+	first = exchange(client, client_id, code).json()["refresh_token"]
+	form = {"grant_type": "refresh_token", "refresh_token": first, "client_id": client_id}
+	second = client.post("/token", data=form)
+	assert second.status_code == 200
+	assert second.json()["refresh_token"] != first
+	assert client.post("/token", data=form).json() == {"error": "invalid_grant"}
+
+
+def test_unknown_grant_is_refused(client):
+	assert client.post("/token", data={"grant_type": "password"}).json() == {
+		"error": "unsupported_grant_type"
+	}
+
+
+def test_revoke_revokes_at_the_site(client, site):
+	client_id, code = sign_in(client)
+	access = exchange(client, client_id, code).json()["access_token"]
+	assert client.post("/revoke", data={"token": access}).status_code == 200
+	assert site.requests[-1].url.path == REVOKE_PATH
+	assert site.last_form()["token"].startswith("site-access")
+	assert client.post("/revoke", data={"token": "not-ours"}).status_code == 200
+
+
+def test_chatgpt_signs_in_with_its_metadata_document(client):
+	page = client.get("/authorize", params=authorize_params(CHATGPT))
+	assert "Allow ChatGPT to use Frappe CRM?" in page.text
+
+
+def test_token_path_is_the_frappe_one(client, site):
+	client_id, code = sign_in(client)
+	exchange(client, client_id, code)
+	assert site.requests[-1].url.path == TOKEN_PATH
