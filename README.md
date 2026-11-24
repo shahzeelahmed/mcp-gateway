@@ -4,16 +4,36 @@ One MCP address for ChatGPT and Claude that forwards each user to their own Frap
 
 Each Frappe app is served at its own path, such as `/crm/mcp`, with its own scope and tools.
 
-## Run
+## Install on a Frappe site
+
+The gateway is a Frappe app (v16), so Frappe Cloud v2 can host it on a site of its own.
+
+```bash
+pilot get-app https://github.com/shahzeelahmed/mcp-gateway
+pilot new-site mcp.bom.frappe.cloud --apps mcp_gateway
+pilot frappe --site mcp.bom.frappe.cloud set-config mcp_gateway_keys "k1:<32 random bytes, base64url>"
+```
+
+How it fits into Frappe:
+
+- A page renderer answers the gateway's paths: `/<app>/mcp`, `/<app>/oauth-protected-resource`, `/authorize`, `/site/callback`, `/connect/return`, `/health`.
+- The site's own OAuth discovery document (`/.well-known/oauth-authorization-server`) names Frappe's OAuth endpoints. The app overrides `authorize`, `get_token`, `revoke_token` and `register_client` to run the gateway's.
+- Frappe refuses bearer tokens it did not issue, so an auth hook lets them through on `/<app>/mcp`, as a user with no roles. The gateway then checks its own token.
+- Install turns on the site's OAuth discovery document and client registration, and adds that user.
+- The gateway itself is a Starlette app, run inside Frappe through `a2wsgi`, so it also runs alone for development.
+
+## Run alone
 
 ```bash
 uv sync
 scripts/dev.sh
 ```
 
-`scripts/dev.sh` serves on `http://localhost:8765` with a throwaway key. In production, set the settings below and run `uvicorn mcp_gateway.app:create_app --factory`.
+`scripts/dev.sh` serves on `http://localhost:8765` with a throwaway key.
 
 ## Settings
+
+On a Frappe site, set these in site config as `mcp_gateway_*` in lower case, such as `mcp_gateway_keys`. The issuer defaults to the site's URL.
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
