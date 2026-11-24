@@ -17,6 +17,7 @@ class Settings:
 	terms_url: str | None = None
 	site_domains: tuple[str, ...] = ("frappe.cloud",)
 	cimd_hosts: tuple[str, ...] = ("chatgpt.com", "claude.ai")
+	central_url: str | None = None
 
 	@property
 	def is_secure(self) -> bool:
@@ -36,6 +37,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
 		terms_url=env.get("GATEWAY_TERMS_URL") or None,
 		site_domains=parse_list(env.get("GATEWAY_SITE_DOMAINS", "frappe.cloud")),
 		cimd_hosts=parse_list(env.get("GATEWAY_CIMD_HOSTS", "chatgpt.com,claude.ai")),
+		central_url=(env.get("GATEWAY_CENTRAL_URL") or "").rstrip("/") or None,
 	)
 
 
