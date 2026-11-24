@@ -233,7 +233,8 @@ def test_code_exchange_gives_a_working_access_token(client, site):
 	assert tokens["token_type"] == "Bearer"
 	assert "site-access" not in tokens["access_token"]
 	headers = {"Authorization": f"Bearer {tokens['access_token']}"}
-	assert client.post("/crm/mcp", json={}, headers=headers).status_code == 200
+	ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+	assert client.post("/crm/mcp", json=ping, headers=headers).json()["result"] == {}
 
 
 def test_site_gets_the_verifier_for_the_challenge_it_was_sent(client, site):
