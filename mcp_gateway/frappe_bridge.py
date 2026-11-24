@@ -35,7 +35,8 @@ class GatewayPage:
 	"""Page renderer for the gateway's own paths, such as `/crm/mcp` and `/site/callback`."""
 
 	def __init__(self, path: str, http_status_code: int | None = None):
-		self.path = path.strip("/")
+		# Frappe may resolve /crm/mcp to CRM's /crm SPA before choosing a renderer.
+		self.path = frappe.request.path.strip("/")
 
 	def can_render(self) -> bool:
 		return is_gateway_path(self.path)
