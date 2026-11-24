@@ -11,7 +11,7 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from mcp_gateway.apps import APPS, App
 from mcp_gateway.clients import Client, InvalidClient, is_loopback, register
 from mcp_gateway.metadata import resource_url
-from mcp_gateway.pages import consent_page, error_page
+from mcp_gateway.pages import Consent, consent_page, error_page
 from mcp_gateway.sites import (
 	AUTHORIZE_PATH,
 	REVOKE_PATH,
@@ -148,16 +148,27 @@ def show_consent(request: Request, client: Client, app: App, scope: str) -> Resp
 		"nonce": nonce,
 	}
 	consent = request.app.state.sealer.seal("consent", claims, CONSENT_TTL)
-	response = render_consent(claims, consent)
+	response = render_consent(request, claims, consent)
 	set_cookie(request, response, "gw_consent", nonce, CONSENT_TTL)
 	return response
 
 
-def render_consent(claims: dict, consent: str, error: str = "") -> Response:
+def render_consent(request: Request, claims: dict, token: str, error: str = "", site: str = "") -> Response:
+	settings = request.app.state.settings
 	redirect_uri = claims["redirect_uri"]
-	host = urlsplit(redirect_uri).hostname or redirect_uri
-	app_name = APPS[claims["app"]].name
-	return consent_page(app_name, claims["client_name"], host, consent, is_loopback(redirect_uri), error)
+	consent = Consent(
+		app=APPS[claims["app"]],
+		client_name=claims["client_name"],
+		redirect_host=urlsplit(redirect_uri).hostname or redirect_uri,
+		token=token,
+		loopback=is_loopback(redirect_uri),
+		frappe_cloud=bool(settings.central_url),
+		terms_url=settings.terms_url,
+		privacy_url=settings.privacy_url,
+		error=error,
+		site=site,
+	)
+	return consent_page(consent)
 
 
 async def approve(request: Request) -> Response:
@@ -168,22 +179,67 @@ async def approve(request: Request) -> Response:
 		return error_page(EXPIRED)
 	if not hmac.compare_digest(request.cookies.get(cookie_name(request, "gw_consent"), ""), claims["nonce"]):
 		return error_page(EXPIRED)
-	if form.get("action") != "allow":
+	action = form.get("action")
+	if action == "frappe_cloud" and request.app.state.settings.central_url:
+		return to_frappe_cloud(request, claims)
+	if action != "allow":
 		return redirect_error(request, claims["redirect_uri"], "access_denied", claims["state"])
-	settings = request.app.state.settings
+	address = str(form.get("site", ""))[:200]
 	try:
-		host = normalize_site(str(form.get("site", "")), settings.site_domains)
-		await ensure_public(host, request.app.state.resolver)
+		host = await checked_site(request, address)
 	except InvalidSite:
-		error = f"Enter your site address, like yourcompany.{settings.site_domains[0]}"
-		return render_consent(claims, str(form["consent"]), error)
+		error = f"Enter your site address, like yourcompany.{request.app.state.settings.site_domains[0]}"
+		return render_consent(request, claims, str(form["consent"]), error, address)
 	return start_site_sign_in(request, claims, host)
+
+
+async def checked_site(request: Request, address: str) -> str:
+	host = normalize_site(address, request.app.state.settings.site_domains)
+	await ensure_public(host, request.app.state.resolver)
+	return host
+
+
+def to_frappe_cloud(request: Request, claims: dict) -> Response:
+	"""Frappe Cloud signs the person in, or starts a trial, then sends them to /connect/return with
+	their site. The `flow` value must match the cookie, so nobody can send someone else's site."""
+	settings = request.app.state.settings
+	return_nonce = secrets.token_urlsafe(16)
+	flow = {key: value for key, value in claims.items() if key != "nonce"} | {"return_nonce": return_nonce}
+	query = {
+		"product": APPS[claims["app"]].central_product,
+		"return_to": f"{settings.issuer}/connect/return?{urlencode({'flow': return_nonce})}",
+		"utm_source": client_source(claims["client_name"]),
+	}
+	response = RedirectResponse(f"{settings.central_url}/dashboard/login?{urlencode(query)}", 303)
+	set_cookie(request, response, "gw_flow", request.app.state.sealer.seal("flow", flow, FLOW_TTL), FLOW_TTL)
+	clear_cookie(request, response, "gw_consent")
+	return response
+
+
+def client_source(client_name: str) -> str:
+	name = client_name.lower()
+	return next((source for source in ("chatgpt", "claude") if source in name), "mcp")
+
+
+async def connect_return(request: Request) -> Response:
+	"""Back from Frappe Cloud with the person's site."""
+	try:
+		flow = request.app.state.sealer.open("flow", request.cookies.get(cookie_name(request, "gw_flow"), ""))
+	except InvalidToken:
+		return error_page(EXPIRED)
+	if not hmac.compare_digest(request.query_params.get("flow", ""), flow.get("return_nonce", "")):
+		return error_page("This sign in did not match. Start again from your AI app.")
+	try:
+		host = await checked_site(request, request.query_params.get("site", ""))
+	except InvalidSite:
+		return error_page("Frappe Cloud returned a site this connection can't use.", app=APPS[flow["app"]])
+	return start_site_sign_in(request, flow, host)
 
 
 def start_site_sign_in(request: Request, claims: dict, host: str) -> Response:
 	"""Send the person to their site's own OAuth, keeping the request in an encrypted cookie."""
 	verifier, state = secrets.token_urlsafe(48), secrets.token_urlsafe(32)
-	flow = {key: value for key, value in claims.items() if key != "nonce"}
+	flow = {key: value for key, value in claims.items() if key not in ("nonce", "return_nonce")}
 	flow |= {"site": host, "site_state": state, "site_verifier": verifier}
 	query = {
 		"response_type": "code",
