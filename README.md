@@ -17,7 +17,7 @@ scripts/dev.sh
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `GATEWAY_ISSUER` | Yes | Public origin, such as `https://mcp.frappe.io`. https except on localhost. |
+| `GATEWAY_ISSUER` | Yes | Public origin, such as `https://mcp.bom.frappe.cloud`. https except on localhost. |
 | `GATEWAY_KEYS` | Yes | `kid:key,kid:key`, newest first. Each key is 32 random bytes, base64url. Keep the previous key while its tokens are alive. |
 | `GATEWAY_SITE_DOMAINS` | No | Domains a site address may be under, comma separated. Default `frappe.cloud`. |
 | `GATEWAY_CIMD_HOSTS` | No | Hosts allowed to identify a client by metadata document URL. Default `chatgpt.com,claude.ai`. |
