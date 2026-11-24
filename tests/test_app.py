@@ -70,8 +70,9 @@ def test_mcp_refuses_tokens_it_did_not_make_for_this_app(app, client):
 
 
 def test_mcp_accepts_its_own_access_token(app, client):
-	response = client.post("/crm/mcp", json={}, headers={"Authorization": f"Bearer {access_token(app)}"})
-	assert response.status_code == 200
+	ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+	response = client.post("/crm/mcp", json=ping, headers={"Authorization": f"Bearer {access_token(app)}"})
+	assert response.json() == {"jsonrpc": "2.0", "id": 1, "result": {}}
 
 
 def test_mcp_get_and_head(client):
