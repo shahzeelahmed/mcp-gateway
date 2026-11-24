@@ -10,7 +10,7 @@ from mcp_gateway.config import Settings
 from mcp_gateway.oauth import pkce_challenge
 from mcp_gateway.sites import AUTHORIZE_PATH, REVOKE_PATH, TOKEN_PATH
 
-ISSUER = "https://gateway.example.com"
+ISSUER = "https://mcp.bom.frappe.cloud"
 RESOURCE = f"{ISSUER}/crm/mcp"
 SITE = "acme.frappe.cloud"
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
@@ -174,7 +174,14 @@ def test_cancel_goes_back_with_access_denied(client):
 
 
 @pytest.mark.parametrize(
-	"address", ["evil.example.com", "frappe.cloud", "acme.frappe.cloud:8443", "acme.frappe.cloud/x"]
+	"address",
+	[
+		"evil.example.com",
+		"frappe.cloud",
+		"acme.frappe.cloud:8443",
+		"acme.frappe.cloud/x",
+		"mcp.bom.frappe.cloud",
+	],
 )
 def test_only_allowed_site_addresses(client, address):
 	response = approve(client, site_address=address)
