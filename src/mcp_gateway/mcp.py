@@ -1,0 +1,242 @@
+import base64
+import binascii
+import json
+from importlib.metadata import version as package_version
+
+import httpx
+from jsonschema import Draft202012Validator
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+
+from mcp_gateway.apps import App
+from mcp_gateway.responses import clean, plain_text
+from mcp_gateway.sites import MCP_PATH, InvalidSite, ensure_public, site_url
+from mcp_gateway.tools import Tool
+
+LATEST_VERSION = "2026-07-28"
+LEGACY_VERSION = "2025-11-25"
+SUPPORTED_VERSIONS = (LATEST_VERSION, LEGACY_VERSION)
+META_VERSION = "io.modelcontextprotocol/protocolVersion"
+META_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities"
+META_SERVER = "io.modelcontextprotocol/serverInfo"
+PARSE_ERROR = -32700
+INVALID_REQUEST = -32600
+METHOD_NOT_FOUND = -32601
+INVALID_PARAMS = -32602
+HEADER_MISMATCH = -32020
+UNSUPPORTED_VERSION = -32022
+CACHE = {"ttlMs": 3600000, "cacheScope": "private"}
+SITE_TOOL_TIMEOUT = 30
+SITE_UNREACHABLE = "Your site could not be reached. Try again in a minute."
+MCP_OFF = (
+	"AI access is turned off on your site. A System Manager can turn it on in System Settings, AI Agents."
+)
+
+
+class McpError(Exception):
+	def __init__(self, code: int, message: str, status: int = 400, data: dict | None = None):
+		super().__init__(message)
+		self.code = code
+		self.status = status
+		self.data = data
+
+
+class SiteRejectedToken(Exception):
+	"""The site no longer accepts the token, so the AI app must refresh or sign in again."""
+
+
+async def handle(request: Request, app: App, claims: dict) -> Response:
+	"""One JSON-RPC request or notification, answered in the protocol version it came in."""
+	version, request_id = LEGACY_VERSION, None
+	try:
+		payload = parse_body(await request.body())
+		request_id, params = payload.get("id"), payload.get("params", {})
+		version = request_version(request, params)
+		if version == LATEST_VERSION:
+			check_headers(request, payload, params)
+		if "id" not in payload:
+			return Response(status_code=202)
+		result = await dispatch(request, app, claims, payload["method"], params, version)
+	except McpError as error:
+		return JSONResponse(error_envelope(request_id, error, version), error.status)
+	return JSONResponse(result_envelope(request_id, result, version, app))
+
+
+def parse_body(body: bytes) -> dict:
+	try:
+		payload = json.loads(body)
+	except ValueError, UnicodeDecodeError:
+		raise McpError(PARSE_ERROR, "Body is not valid JSON") from None
+	if (
+		not isinstance(payload, dict)
+		or payload.get("jsonrpc") != "2.0"
+		or not isinstance(payload.get("method"), str)
+		or not isinstance(payload.get("params", {}), dict)
+		or "result" in payload
+		or "error" in payload
+	):
+		raise McpError(INVALID_REQUEST, "Body must be one JSON-RPC request or notification")
+	if "id" in payload and type(payload["id"]) not in (str, int):
+		raise McpError(INVALID_REQUEST, "Request id must be a string or integer")
+	return payload
+
+
+def request_version(request: Request, params: dict) -> str:
+	version = request.headers.get("MCP-Protocol-Version")
+	meta = params.get("_meta", {})
+	if not version:
+		if isinstance(meta, dict) and meta.get(META_VERSION) == LATEST_VERSION:
+			raise McpError(HEADER_MISMATCH, "MCP-Protocol-Version header is required")
+		return LEGACY_VERSION
+	if version not in SUPPORTED_VERSIONS:
+		data = {"supported": list(SUPPORTED_VERSIONS), "requested": version}
+		raise McpError(UNSUPPORTED_VERSION, "Unsupported MCP protocol version", data=data)
+	return version
+
+
+def check_headers(request: Request, payload: dict, params: dict) -> None:
+	meta = params.get("_meta")
+	if not isinstance(meta, dict) or request.headers["MCP-Protocol-Version"] != meta.get(META_VERSION):
+		raise McpError(HEADER_MISMATCH, "Protocol version header must match request metadata")
+	if not isinstance(meta.get(META_CAPABILITIES), dict):
+		raise McpError(INVALID_PARAMS, "Client capabilities must be provided as an object")
+	if request.headers.get("Mcp-Method") != payload["method"]:
+		raise McpError(HEADER_MISMATCH, "Mcp-Method header must match method")
+	if payload["method"] == "tools/call" and decode_name(request.headers.get("Mcp-Name")) != params.get(
+		"name"
+	):
+		raise McpError(HEADER_MISMATCH, "Mcp-Name header must match the tool name")
+
+
+def decode_name(value: str | None) -> str | None:
+	if value and value.startswith("=?base64?") and value.endswith("?="):
+		try:
+			return base64.b64decode(value[9:-2], validate=True).decode()
+		except binascii.Error, UnicodeDecodeError:
+			raise McpError(HEADER_MISMATCH, "Mcp-Name header is not valid base64") from None
+	return value
+
+
+async def dispatch(request: Request, app: App, claims: dict, method: str, params: dict, version: str) -> dict:
+	if method == "initialize" and version == LEGACY_VERSION:
+		return initialize(app, params)
+	if method == "ping":
+		return {}
+	if method == "server/discover" and version == LATEST_VERSION:
+		discovery = {"supportedVersions": list(SUPPORTED_VERSIONS), "capabilities": {"tools": {}}}
+		return discovery | server_configuration(app) | CACHE
+	if method == "tools/list":
+		return {"tools": [tool.definition(app.scope) for tool in app.tools]} | CACHE
+	if method == "tools/call":
+		return await call_tool(request, app, claims, params)
+	raise McpError(METHOD_NOT_FOUND, f"Unknown MCP method: {method}", 404)
+
+
+def initialize(app: App, params: dict) -> dict:
+	client = params.get("clientInfo")
+	valid_client = isinstance(client, dict) and all(
+		isinstance(client.get(key), str) for key in ("name", "version")
+	)
+	if not isinstance(params.get("protocolVersion"), str) or not isinstance(params.get("capabilities"), dict):
+		valid_client = False
+	if not valid_client:
+		raise McpError(INVALID_PARAMS, "initialize requires protocolVersion, capabilities and clientInfo")
+	capabilities = {"tools": {"listChanged": False}}
+	return {"protocolVersion": LEGACY_VERSION, "capabilities": capabilities} | server_configuration(app)
+
+
+def server_configuration(app: App) -> dict:
+	server = {"name": app.name, "version": package_version("mcp-gateway")}
+	return {"serverInfo": server, "instructions": app.instructions}
+
+
+async def call_tool(request: Request, app: App, claims: dict, params: dict) -> dict:
+	"""Check the tool and its arguments here, so a call outside the app's tools never reaches the site."""
+	name = params.get("name")
+	tool = app.tool(name) if isinstance(name, str) else None
+	if not tool:
+		raise McpError(METHOD_NOT_FOUND, f"Unknown tool: {name}", 404)
+	arguments = params.get("arguments") or {}
+	if problems := argument_problems(tool, arguments):
+		return error_result(f"Invalid tool arguments: {problems}")
+	site_tool, site_arguments = tool.to_site(arguments)
+	return await forward(request, claims, site_tool, site_arguments)
+
+
+def argument_problems(tool: Tool, arguments) -> str:
+	if not isinstance(arguments, dict):
+		return "arguments must be an object"
+	errors = sorted(Draft202012Validator(tool.input_schema()).iter_errors(arguments), key=str)
+	return "; ".join(f"{'.'.join(map(str, error.path)) or 'arguments'}: {error.message}" for error in errors)
+
+
+async def forward(request: Request, claims: dict, site_tool: str, arguments: dict) -> dict:
+	"""Call the site's own MCP server with the site's token, unlocked only for this request."""
+	site = claims["site"]
+	body = {
+		"jsonrpc": "2.0",
+		"id": 1,
+		"method": "tools/call",
+		"params": {"name": site_tool, "arguments": arguments},
+	}
+	headers = {"Authorization": f"Bearer {claims['st']}", "Accept": "application/json"}
+	try:
+		await ensure_public(site, request.app.state.resolver)
+		url = site_url(site, MCP_PATH)
+		response = await request.app.state.http.post(
+			url, json=body, headers=headers, timeout=SITE_TOOL_TIMEOUT
+		)
+	except InvalidSite, httpx.HTTPError:
+		return error_result(SITE_UNREACHABLE)
+	if response.status_code == 401:
+		raise SiteRejectedToken
+	return site_result(response)
+
+
+def site_result(response: httpx.Response) -> dict:
+	try:
+		body = response.json()
+	except ValueError:
+		return error_result(MCP_OFF if response.status_code == 404 else SITE_UNREACHABLE)
+	if not isinstance(body, dict):
+		return error_result(SITE_UNREACHABLE)
+	if isinstance(body.get("error"), dict):
+		return error_result(plain_text(str(body["error"].get("message") or "The site refused this request.")))
+	result = body.get("result")
+	if not isinstance(result, dict):
+		return error_result(SITE_UNREACHABLE)
+	if result.get("isError"):
+		return error_result(plain_text(text_of(result)) or "The site refused this request.")
+	return success_result(clean(result.get("structuredContent") or {}))
+
+
+def text_of(result: dict) -> str:
+	content = result.get("content") if isinstance(result.get("content"), list) else []
+	return " ".join(str(item.get("text", "")) for item in content if isinstance(item, dict))
+
+
+def success_result(structured: dict) -> dict:
+	text = json.dumps(structured, default=str)
+	return {"content": [{"type": "text", "text": text}], "structuredContent": structured, "isError": False}
+
+
+def error_result(message: str) -> dict:
+	return {"content": [{"type": "text", "text": message}], "isError": True}
+
+
+def result_envelope(request_id, result: dict, version: str, app: App) -> dict:
+	if version == LATEST_VERSION:
+		meta = result.get("_meta", {}) | {META_SERVER: server_configuration(app)["serverInfo"]}
+		result = result | {"resultType": "complete", "_meta": meta}
+	else:
+		result = {key: value for key, value in result.items() if key not in CACHE}
+	return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+
+def error_envelope(request_id, error: McpError, version: str) -> dict:
+	envelope = {"jsonrpc": "2.0", "error": {"code": error.code, "message": str(error)}}
+	if request_id is not None or version == LEGACY_VERSION:
+		envelope["id"] = request_id
+	if error.data is not None:
+		envelope["error"]["data"] = error.data
+	return envelope
