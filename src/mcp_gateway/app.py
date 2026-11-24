@@ -15,7 +15,7 @@ from mcp_gateway.metadata import (
 	resource_metadata_url,
 	resource_url,
 )
-from mcp_gateway.oauth import authorize, register_client, revoke, site_callback, token
+from mcp_gateway.oauth import authorize, connect_return, register_client, revoke, site_callback, token
 from mcp_gateway.sites import Resolver, resolve_host
 from mcp_gateway.tokens import InvalidToken, Sealer
 
@@ -47,6 +47,7 @@ def routes() -> list[Route]:
 		Route("/.well-known/openai-apps-challenge", openai_challenge),
 		Route("/register", register_client, methods=["POST"]),
 		Route("/authorize", authorize, methods=["GET", "POST"]),
+		Route("/connect/return", connect_return),
 		Route("/site/callback", site_callback),
 		Route("/token", token, methods=["POST"]),
 		Route("/revoke", revoke, methods=["POST"]),
