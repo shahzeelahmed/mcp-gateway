@@ -70,3 +70,12 @@ def test_return_from_another_browser_is_refused(client):
 def test_return_with_a_site_outside_frappe_cloud_is_refused(client):
 	return_to = query(to_frappe_cloud(client))["return_to"]
 	assert client.get(f"{return_to}&site=evil.example.com").status_code == 400
+
+
+def test_site_address_is_behind_a_link_until_it_needs_fixing(client):
+	page = client.get("/authorize", params=authorize_params(registered(client)))
+	assert "<details class='alt rise'>" in page.text
+	refused = client.post(
+		"/authorize", data={"consent": consent_token(page), "site": "example.com", "action": "allow"}
+	)
+	assert "<details class='alt rise' open>" in refused.text
