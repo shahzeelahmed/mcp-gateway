@@ -38,14 +38,23 @@ input:focus{background:var(--surface-base);border-color:var(--outline-gray-4)}
 .btn{height:36px;border-radius:8px;font:inherit;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s,border-color .15s,transform .1s}
 .btn:active{transform:scale(.985)}
 .btn:disabled{cursor:default}
-.solid{margin-top:20px;border:0;background:var(--surface-gray-10);color:var(--ink-base)}
+.solid{border:0;background:var(--surface-gray-10);color:var(--ink-base)}
+.continue{margin-top:16px}
+.center{text-align:center;margin:10px 0 4px}
 .solid:hover{background:var(--surface-gray-9)}
 .outline{border:1px solid var(--outline-gray-2);background:var(--surface-base);color:var(--ink-gray-8)}
 .outline:hover{border-color:var(--outline-gray-3)}
 .ghost{margin-top:8px;border:0;background:transparent;color:var(--ink-gray-6)}
 .ghost:hover{color:var(--ink-gray-9)}
-.or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--ink-gray-5);font-size:12px}
-.or:before,.or:after{content:"";flex:1;height:1px;background:var(--outline-gray-2)}
+.alt{margin-top:20px;padding-top:16px;border-top:1px solid var(--outline-gray-2)}
+.alt summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;font-weight:500;color:var(--ink-gray-6);transition:color .15s}
+.alt summary::-webkit-details-marker{display:none}
+.alt summary:hover{color:var(--ink-gray-9)}
+.chevron{width:14px;height:14px;stroke:currentColor;transition:transform .18s}
+.alt[open] .chevron{transform:rotate(90deg)}
+.alt > .hint{margin:4px 0 16px 20px}
+.alt[open] form{animation:rise .18s ease-out both}
+.alt form{display:flex;flex-direction:column}
 .spin{display:none;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
 .busy .spin{display:block}
 .foot{margin:28px 0 0;font-size:12px;color:var(--ink-gray-5)}
@@ -71,6 +80,7 @@ document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',e
 """
 CHECK = "<svg viewBox='0 0 16 16' fill='none' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 8.5l3 3 6-7'/></svg>"
 CROSS = "<svg viewBox='0 0 16 16' fill='none' stroke-width='1.5' stroke-linecap='round'><path d='M4.5 4.5l7 7M11.5 4.5l-7 7'/></svg>"
+CHEVRON = "<svg class='chevron' viewBox='0 0 16 16' fill='none' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 4l4 4-4 4'/></svg>"
 LOCK = "<svg viewBox='0 0 16 16' fill='none' stroke-width='1.5' stroke-linecap='round'><rect x='3.5' y='7' width='9' height='6.5' rx='1.5'/><path d='M5.5 7V5a2.5 2.5 0 0 1 5 0v2'/></svg>"
 
 
@@ -137,24 +147,33 @@ def pair(consent: Consent) -> str:
 
 
 def form(consent: Consent) -> str:
-	"""The Frappe Cloud button has its own form, so Enter in the site field always means Continue."""
+	"""Frappe Cloud first. The site address sits behind a link, for people with only a site login."""
 	token = f"<input type='hidden' name='consent' value='{escape(consent.token)}'>"
-	cloud = ""
-	if consent.frappe_cloud:
-		cloud = f"""<form method='post' action='/authorize' class='rise'>{token}
-<input type='hidden' name='action' value='frappe_cloud'>
-<button class='btn outline'><span class='spin'></span><span class='label'>Continue with Frappe Cloud</span></button>
-</form><div class='or rise'>or sign in to your site</div>"""
+	cancel = (
+		"<button class='btn ghost' name='action' value='cancel'><span class='label'>Cancel</span></button>"
+	)
+	if not consent.frappe_cloud:
+		return f"<form method='post' action='/authorize' class='rise'>{token}{site_fields(consent, 'solid')}{cancel}</form>"
+	opened = " open" if consent.error else ""
+	return f"""<form method='post' action='/authorize' class='rise'>{token}
+<button class='btn solid first' name='action' value='frappe_cloud'><span class='spin'></span><span class='label'>Continue with Frappe Cloud</span></button>
+<p class='hint center'>Sign in, then pick your CRM site or start a free trial.</p>
+{cancel}</form>
+<details class='alt rise'{opened}><summary>{CHEVRON}<span>Sign in with your site address</span></summary>
+<p class='hint'>For team members who sign in to their CRM directly.</p>
+<form method='post' action='/authorize'>{token}{site_fields(consent, "outline")}</form>
+</details>"""
+
+
+def site_fields(consent: Consent, button: str) -> str:
+	"""Its own form, so Enter in the field always means Continue with this site."""
 	error = f"<p class='error' role='alert'>{escape(consent.error)}</p>" if consent.error else ""
 	hint = "" if error else "<p class='hint'>The address you open your CRM at.</p>"
 	invalid = "aria-invalid='true'" if error else ""
-	return f"""{cloud}<form method='post' action='/authorize' class='rise'>{token}
-<label for='site'>Your site</label>
+	return f"""<label for='site'>Your site</label>
 <input id='site' name='site' value='{escape(consent.site)}' placeholder='yourcompany.frappe.cloud' autocomplete='url' autocapitalize='off' spellcheck='false' {invalid}>
 {error}{hint}
-<button class='btn solid' name='action' value='allow'><span class='spin'></span><span class='label'>Continue</span></button>
-<button class='btn ghost' name='action' value='cancel'><span class='label'>Cancel</span></button>
-</form>"""
+<button class='btn {button} continue' name='action' value='allow'><span class='spin'></span><span class='label'>Continue</span></button>"""
 
 
 def footer(consent: Consent) -> str:
