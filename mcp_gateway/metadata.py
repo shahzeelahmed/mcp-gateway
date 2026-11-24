@@ -7,7 +7,8 @@ def resource_url(settings: Settings, app: App) -> str:
 
 
 def resource_metadata_url(settings: Settings, app: App) -> str:
-	return f"{settings.issuer}/.well-known/oauth-protected-resource/{app.slug}/mcp"
+	"""Outside `/.well-known`, which a Frappe site answers itself. Clients follow the 401's pointer."""
+	return f"{settings.issuer}/{app.slug}/oauth-protected-resource"
 
 
 def protected_resource_metadata(settings: Settings, app: App) -> dict:
