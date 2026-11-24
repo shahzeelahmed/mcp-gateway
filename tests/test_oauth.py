@@ -101,7 +101,7 @@ def authorize_params(client_id: str, **overrides) -> dict:
 
 
 def consent_token(page) -> str:
-	return re.search(r'name="consent" value="([^"]+)"', page.text).group(1)
+	return re.search(r"name=['\"]consent['\"] value=['\"]([^'\"]+)", page.text).group(1)
 
 
 def query(response) -> dict:
@@ -150,7 +150,7 @@ def test_request_without_pkce_goes_back_with_an_error(client):
 
 def test_consent_page_names_the_app_and_cannot_be_framed(client):
 	page = client.get("/authorize", params=authorize_params(registered(client)))
-	assert "Allow Claude to use Frappe CRM?" in page.text
+	assert "Connect Claude to Frappe CRM" in page.text
 	assert "claude.ai" in page.text
 	assert page.headers["x-frame-options"] == "DENY"
 	assert "__Host-gw_consent" in page.headers["set-cookie"]
@@ -180,6 +180,11 @@ def test_only_allowed_site_addresses(client, address):
 	response = approve(client, site_address=address)
 	assert response.status_code == 400
 	assert "Enter your site address" in response.text
+
+
+def test_a_refused_address_stays_in_the_field(client):
+	response = approve(client, site_address="example.com")
+	assert "value='example.com'" in response.text
 
 
 def test_site_on_a_private_network_is_refused(site):
@@ -284,7 +289,7 @@ def test_revoke_revokes_at_the_site(client, site):
 
 def test_chatgpt_signs_in_with_its_metadata_document(client):
 	page = client.get("/authorize", params=authorize_params(CHATGPT))
-	assert "Allow ChatGPT to use Frappe CRM?" in page.text
+	assert "Connect ChatGPT to Frappe CRM" in page.text
 
 
 def test_token_path_is_the_frappe_one(client, site):
