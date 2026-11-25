@@ -53,7 +53,7 @@ On a Frappe site, set these in site config as `mcp_gateway_*` in lower case, suc
 4. `/site/callback` checks the state against the cookie and hands the AI app a sealed code.
 5. `/token` checks the AI app's PKCE verifier, swaps the site code at the site, and returns the site's tokens locked inside the gateway's own.
 
-Every site needs a public OAuth client named `mcp-gateway` whose only redirect URI is `<GATEWAY_ISSUER>/site/callback`. Until the app creates it, add it from the site's console:
+Every site needs a public OAuth client named `mcp-gateway` whose only redirect URI is `<GATEWAY_ISSUER>/site/callback`. It skips the site's own consent screen, since the person already allowed the app on the gateway's page. Until the app creates it, add it from the site's console:
 
 ```python
 frappe.get_doc(
@@ -65,6 +65,7 @@ frappe.get_doc(
 	response_type="Code",
 	token_endpoint_auth_method="None",
 	scopes="all",
+	skip_authorization=1,
 ).insert(set_name="mcp-gateway")
 ```
 
