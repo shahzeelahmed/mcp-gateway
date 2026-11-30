@@ -1,6 +1,14 @@
 from dataclasses import dataclass
 
-from mcp_gateway.tools import CRM_INSTRUCTIONS, CRM_TOOLS, Tool
+from mcp_gateway.tools import (
+	CRM_INSTRUCTIONS,
+	CRM_TOOLS,
+	HELPDESK_INSTRUCTIONS,
+	HELPDESK_TOOLS,
+	LMS_INSTRUCTIONS,
+	LMS_TOOLS,
+	Tool,
+)
 
 
 @dataclass(frozen=True)
@@ -48,4 +56,61 @@ CRM = App(
 	),
 	central_product="crm",
 )
-APPS = {app.slug: app for app in (CRM,)}
+HELPDESK_LOGO = (
+	"<svg viewBox='0 0 118 118' xmlns='http://www.w3.org/2000/svg'><path d='M93.9278 0H23.1013C10.3428 0 0 10.3428 "
+	"0 23.1013V93.9278C0 106.686 10.3428 117.029 23.1013 117.029H93.9278C106.686 117.029 117.029 106.686 117.029 93"
+	".9278V23.1013C117.029 10.3428 106.686 0 93.9278 0Z' fill='#7D42FB'/><path d='M95.9759 50.8753V27.8265L21 27.82"
+	"65V38.3271H85.5278V48.3027C81.3275 49.5103 78.2824 53.3955 78.2824 57.9632C78.2824 62.531 81.3275 66.3637 85.5"
+	"278 67.5713V77.5468H31.5006V50.1403H21V88.0474H96.0284V64.9986L89.7805 60.5359V55.3906L96.0284 50.9278L95.9759"
+	" 50.8753Z' fill='#EDF7FF'/></svg>"
+)
+HELPDESK = App(
+	slug="helpdesk",
+	name="Frappe Helpdesk",
+	scope="helpdesk",
+	tools=HELPDESK_TOOLS,
+	instructions=HELPDESK_INSTRUCTIONS,
+	logo_svg=HELPDESK_LOGO,
+	can=(
+		"Find and read tickets and their conversations, contacts, customers and articles",
+		"Reply to tickets and add internal notes",
+		"Create and update records, and assign tickets",
+	),
+	cannot=(
+		"Delete records",
+		"See or change anything your role doesn't allow",
+		"Reach other apps or settings on your site",
+	),
+	central_product="helpdesk",
+)
+
+LMS_LOGO = (
+	"<svg viewBox='0 0 80 79' xmlns='http://www.w3.org/2000/svg'><path d='M57.1285 0.580383H22.8514C10.2309 0.58038"
+	"3 0 10.5649 0 22.8815V56.3332C0 68.6497 10.2309 78.6343 22.8514 78.6343H57.1285C69.749 78.6343 79.9799 68.6497"
+	" 79.9799 56.3332V22.8815C79.9799 10.5649 69.749 0.580383 57.1285 0.580383Z' fill='#0E7159'/><path d='M62.8434 "
+	"23.6906L60.7869 23.1052C53.6744 21.0702 45.9048 22.4641 39.992 26.8128C35.8502 23.7742 30.7943 22.1854 25.7099"
+	" 22.2133H17.1406V27.8163H25.7099C29.6232 27.8163 33.508 29.015 36.6787 31.3845L39.992 33.8377L43.3056 31.3845C"
+	"47.2475 28.4575 52.3032 27.2588 57.1306 28.0393V50.647C51.1035 49.9223 44.9051 51.4834 39.992 55.0795C35.8502 "
+	"52.0688 30.8515 50.4798 25.7671 50.4798C24.7959 50.4798 23.8247 50.5355 22.8535 50.647V35.0642H17.1406V57.0588"
+	"H62.8434V23.7185V23.6906Z' fill='white'/></svg>"
+)
+LMS = App(
+	slug="lms",
+	name="Frappe Learning",
+	scope="lms",
+	tools=LMS_TOOLS,
+	instructions=LMS_INSTRUCTIONS,
+	logo_svg=LMS_LOGO,
+	can=(
+		"Find and read courses, lessons, batches, enrollments and submissions",
+		"Create and update courses, chapters and batches",
+		"Enroll learners in courses and batches",
+	),
+	cannot=(
+		"Delete records",
+		"See or change anything your role doesn't allow",
+		"Reach other apps or settings on your site",
+	),
+	central_product="lms",
+)
+APPS = {app.slug: app for app in (CRM, HELPDESK, LMS)}
