@@ -75,6 +75,12 @@ Each app has a fixed list of tools in `tools.py`, each mapped onto a tool of the
 
 CRM has 10 tools and no delete: list, get and count records, record fields, activity, create and update records, add a comment, convert a lead to a deal, add a contact to a deal.
 
+Helpdesk, at `/helpdesk/mcp`, has 10 tools and no delete: list, get and count records, record fields, a ticket's conversation, create and update records, reply to a ticket, add an internal note, assign a ticket.
+
+Learning, at `/lms/mcp`, has 11 tools and no delete: list, get and count records, record fields, a course's outline and progress, create and update records, add a chapter, enroll learners in a course, add students to a batch.
+
+Each app creates the `mcp-gateway` OAuth client on its sites, and answers the connector sign in from Frappe Cloud at its own `return_to_connector` method.
+
 ## Test
 
 ```bash
