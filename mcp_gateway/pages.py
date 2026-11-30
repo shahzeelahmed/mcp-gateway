@@ -157,10 +157,10 @@ def form(consent: Consent) -> str:
 	opened = " open" if consent.error else ""
 	return f"""<form method='post' action='/authorize' class='rise'>{token}
 <button class='btn solid first' name='action' value='frappe_cloud'><span class='spin'></span><span class='label'>Continue with Frappe Cloud</span></button>
-<p class='hint center'>Sign in, then pick your CRM site or start a free trial.</p>
+<p class='hint center'>Sign in, then pick your site or start a free trial.</p>
 {cancel}</form>
 <details class='alt rise'{opened}><summary>{CHEVRON}<span>Sign in with your site address</span></summary>
-<p class='hint'>For team members who sign in to their CRM directly.</p>
+<p class='hint'>For team members who sign in to their site directly.</p>
 <form method='post' action='/authorize'>{token}{site_fields(consent, "outline")}</form>
 </details>"""
 
@@ -168,7 +168,7 @@ def form(consent: Consent) -> str:
 def site_fields(consent: Consent, button: str) -> str:
 	"""Its own form, so Enter in the field always means Continue with this site."""
 	error = f"<p class='error' role='alert'>{escape(consent.error)}</p>" if consent.error else ""
-	hint = "" if error else "<p class='hint'>The address you open your CRM at.</p>"
+	hint = "" if error else f"<p class='hint'>The address you open {escape(consent.app.name)} at.</p>"
 	invalid = "aria-invalid='true'" if error else ""
 	return f"""<label for='site'>Your site</label>
 <input id='site' name='site' value='{escape(consent.site)}' placeholder='yourcompany.frappe.cloud' autocomplete='url' autocapitalize='off' spellcheck='false' {invalid}>
