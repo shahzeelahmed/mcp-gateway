@@ -2,13 +2,18 @@ from mcp_gateway.apps import App
 from mcp_gateway.config import Settings
 
 
+def app_origin(settings: Settings, app: App) -> str:
+	"""The app's own host when it has one, so each app can verify its domain with OpenAI on its own."""
+	return settings.app_origins.get(app.slug, settings.issuer)
+
+
 def resource_url(settings: Settings, app: App) -> str:
-	return f"{settings.issuer}/{app.slug}/mcp"
+	return f"{app_origin(settings, app)}/{app.slug}/mcp"
 
 
 def resource_metadata_url(settings: Settings, app: App) -> str:
 	"""Outside `/.well-known`, which a Frappe site answers itself. Clients follow the 401's pointer."""
-	return f"{settings.issuer}/{app.slug}/oauth-protected-resource"
+	return f"{app_origin(settings, app)}/{app.slug}/oauth-protected-resource"
 
 
 def protected_resource_metadata(settings: Settings, app: App) -> dict:
