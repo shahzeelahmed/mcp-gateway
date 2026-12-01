@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from mcp_gateway.tools import (
 	CRM_INSTRUCTIONS,
 	CRM_TOOLS,
+	ERPNEXT_INSTRUCTIONS,
+	ERPNEXT_TOOLS,
 	HELPDESK_INSTRUCTIONS,
 	HELPDESK_TOOLS,
 	LMS_INSTRUCTIONS,
@@ -113,4 +115,30 @@ LMS = App(
 	),
 	central_product="lms",
 )
-APPS = {app.slug: app for app in (CRM, HELPDESK, LMS)}
+ERPNEXT_LOGO = (
+	"<svg viewBox='0.62207 0 100 100' xmlns='http://www.w3.org/2000/svg'><path d='M72.0506 0H29.1935C13.4139 0 0.62"
+	"207 12.7919 0.62207 28.5714V71.4286C0.62207 87.2081 13.4139 100 29.1935 100H72.0506C87.8302 100 100.622 87.208"
+	"1 100.622 71.4286V28.5714C100.622 12.7919 87.8302 0 72.0506 0Z' fill='#0089FF'/><path fill-rule='evenodd' clip"
+	"-rule='evenodd' d='M68.0067 32.945H66.3293H44.5235H33.6205V23.999H68.0067V32.945ZM44.5233 53.9122V66.2129H68.2"
+	"861V75.1589H33.6204V44.9662H44.5233H66.3291V53.9122H44.5233Z' fill='white'/></svg>"
+)
+ERPNEXT = App(
+	slug="erpnext",
+	name="ERPNext",
+	scope="erpnext",
+	tools=ERPNEXT_TOOLS,
+	instructions=ERPNEXT_INSTRUCTIONS,
+	logo_svg=ERPNEXT_LOGO,
+	can=(
+		"Find and read customers, suppliers, items, orders, invoices, payments and projects",
+		"Check stock of an item in a warehouse",
+		"Create drafts and update records",
+	),
+	cannot=(
+		"Delete records, or submit or cancel documents",
+		"See or change anything your role doesn't allow",
+		"Reach other apps or settings on your site",
+	),
+	central_product="erpnext",
+)
+APPS = {app.slug: app for app in (CRM, HELPDESK, LMS, ERPNEXT)}
