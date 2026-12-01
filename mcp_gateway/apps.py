@@ -15,8 +15,8 @@ from mcp_gateway.tools import (
 
 @dataclass(frozen=True)
 class App:
-	"""A Frappe app served at `/<slug>/mcp`, with its own scope and tools. `site_client_id` is the
-	public OAuth client the app creates on every site, whose only redirect is this gateway."""
+	"""A Frappe app served at `/<slug>/mcp`, with its own scope and tools. `access` tells the person what
+	`{client}` can do. `site_client_id` is the public OAuth client the app creates on every site, whose only redirect is this gateway."""
 
 	slug: str
 	name: str
@@ -24,8 +24,7 @@ class App:
 	tools: tuple[Tool, ...] = ()
 	instructions: str = ""
 	logo_svg: str = ""
-	can: tuple[str, ...] = ()
-	cannot: tuple[str, ...] = ()
+	access: str = ""
 	central_product: str = ""
 	site_client_id: str = "mcp-gateway"
 
@@ -46,15 +45,8 @@ CRM = App(
 	tools=CRM_TOOLS,
 	instructions=CRM_INSTRUCTIONS,
 	logo_svg=CRM_LOGO,
-	can=(
-		"Find and read leads, deals, contacts, organizations, notes, tasks and call logs",
-		"Create and update records",
-		"Add comments and convert leads to deals",
-	),
-	cannot=(
-		"Delete records",
-		"See or change anything your role doesn't allow",
-		"Reach other apps or settings on your site",
+	access=(
+		"{client} will find, read, create and update leads, deals, contacts, notes and tasks as you. It can't delete records or see anything your role doesn't allow."
 	),
 	central_product="crm",
 )
@@ -73,15 +65,8 @@ HELPDESK = App(
 	tools=HELPDESK_TOOLS,
 	instructions=HELPDESK_INSTRUCTIONS,
 	logo_svg=HELPDESK_LOGO,
-	can=(
-		"Find and read tickets and their conversations, contacts, customers and articles",
-		"Reply to tickets and add internal notes",
-		"Create and update records, and assign tickets",
-	),
-	cannot=(
-		"Delete records",
-		"See or change anything your role doesn't allow",
-		"Reach other apps or settings on your site",
+	access=(
+		"{client} will read tickets, reply to customers, add notes and update tickets as you. It can't delete records or see anything your role doesn't allow."
 	),
 	central_product="helpdesk",
 )
@@ -103,15 +88,8 @@ LMS = App(
 	tools=LMS_TOOLS,
 	instructions=LMS_INSTRUCTIONS,
 	logo_svg=LMS_LOGO,
-	can=(
-		"Find and read courses, lessons, batches, enrollments and submissions",
-		"Create and update courses, chapters and batches",
-		"Enroll learners in courses and batches",
-	),
-	cannot=(
-		"Delete records",
-		"See or change anything your role doesn't allow",
-		"Reach other apps or settings on your site",
+	access=(
+		"{client} will read and update courses, batches and enrollments, and enroll learners, as you. It can't delete records or see anything your role doesn't allow."
 	),
 	central_product="lms",
 )
@@ -129,15 +107,8 @@ ERPNEXT = App(
 	tools=ERPNEXT_TOOLS,
 	instructions=ERPNEXT_INSTRUCTIONS,
 	logo_svg=ERPNEXT_LOGO,
-	can=(
-		"Find and read customers, suppliers, items, orders, invoices, payments and projects",
-		"Check stock of an item in a warehouse",
-		"Create drafts and update records",
-	),
-	cannot=(
-		"Delete records, or submit or cancel documents",
-		"See or change anything your role doesn't allow",
-		"Reach other apps or settings on your site",
+	access=(
+		"{client} will read customers, items, stock, orders and invoices, and create drafts, as you. It can't delete, submit or cancel documents, or see anything your role doesn't allow."
 	),
 	central_product="erpnext",
 )
