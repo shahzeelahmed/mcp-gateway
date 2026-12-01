@@ -81,6 +81,8 @@ Learning, at `/lms/mcp`, has 11 tools and no delete: list, get and count records
 
 ERPNext, at `/erpnext/mcp`, has 7 tools and no delete: list, get and count records, record fields, stock balance, create and update records. Records stay drafts: `docstatus` can't be set, so nothing is submitted or cancelled.
 
+Builder, at `/builder/mcp`, has 9 tools and no delete: list, get and count records, record fields, create and update records, snapshot a page, restore a snapshot into the draft, publish a page.
+
 Each app creates the `mcp-gateway` OAuth client on its sites, and answers the connector sign in from Frappe Cloud at its own `return_to_connector` method.
 
 ## Test
