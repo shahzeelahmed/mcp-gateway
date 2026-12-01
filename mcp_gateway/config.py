@@ -1,7 +1,7 @@
 import base64
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 KEY_BYTES = 32
@@ -19,6 +19,9 @@ class Settings:
 	site_domains: tuple[str, ...] = ("frappe.cloud",)
 	cimd_hosts: tuple[str, ...] = ("chatgpt.com", "claude.ai")
 	central_url: str | None = None
+	# Per app, by slug: its own https origin, and the OpenAI domain-verification token served there.
+	app_origins: dict[str, str] = field(default_factory=dict)
+	openai_challenges: dict[str, str] = field(default_factory=dict)
 
 	@property
 	def is_secure(self) -> bool:
@@ -39,11 +42,21 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
 		site_domains=parse_list(env.get("GATEWAY_SITE_DOMAINS", "frappe.cloud")),
 		cimd_hosts=parse_list(env.get("GATEWAY_CIMD_HOSTS", "chatgpt.com,claude.ai")),
 		central_url=(env.get("GATEWAY_CENTRAL_URL") or "").rstrip("/") or None,
+		app_origins={
+			slug: parse_issuer(url) for slug, url in parse_pairs(env.get("GATEWAY_APP_ORIGINS", "")).items()
+		},
+		openai_challenges=parse_pairs(env.get("GATEWAY_OPENAI_CHALLENGES", "")),
 	)
 
 
 def parse_list(value: str) -> tuple[str, ...]:
 	return tuple(part.strip().lower() for part in value.split(",") if part.strip())
+
+
+def parse_pairs(value: str) -> dict[str, str]:
+	"""`crm=value,helpdesk=value`."""
+	pairs = (part.strip().partition("=") for part in value.split(",") if part.strip())
+	return {key.strip().lower(): item.strip() for key, _, item in pairs if key.strip() and item.strip()}
 
 
 def parse_issuer(issuer: str) -> str:
