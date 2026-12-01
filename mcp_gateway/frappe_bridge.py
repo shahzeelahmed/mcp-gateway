@@ -4,11 +4,13 @@ from urllib.parse import urlencode
 import frappe
 from a2wsgi import ASGIMiddleware
 from frappe.utils import get_url
+from werkzeug.exceptions import HTTPException
 from werkzeug.wrappers import Response
 
 from mcp_gateway.routing import OAUTH_OVERRIDES, is_app_path, is_gateway_path, settings_from_site_config
 
 SERVICE_USER = "mcp-gateway@service.invalid"
+OPENAI_CHALLENGE_PATH = "/.well-known/openai-apps-challenge"
 _apps: dict[str, ASGIMiddleware] = {}
 
 
@@ -43,6 +45,13 @@ class GatewayPage:
 
 	def render(self) -> Response:
 		return forward(f"/{self.path}")
+
+
+def serve_openai_challenge():
+	"""Frappe answers every GET under `/.well-known/` itself, before page renderers. OpenAI's token
+	differs per app host, so the gateway answers this one path from `before_request`."""
+	if frappe.request.method == "GET" and frappe.request.path == OPENAI_CHALLENGE_PATH:
+		raise HTTPException(response=forward(OPENAI_CHALLENGE_PATH))
 
 
 def allow_gateway_tokens():
