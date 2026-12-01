@@ -50,7 +50,11 @@ FILTERS = {
 	"type": ["object", "array"],
 	"description": 'Filters as in Frappe REST API v2, such as {"status": "Open"} or [["annual_revenue", ">", 1000]].',
 }
-DATA = {"type": "object", "description": "Field values by field name."}
+DATA = {
+	"type": "object",
+	"properties": {"docstatus": {"not": {}}},
+	"description": "Field values by field name. docstatus can't be set, so documents stay drafts.",
+}
 
 
 def name_field(example: str) -> dict:
@@ -406,4 +410,61 @@ LMS_TOOLS = (
 		destructive=False,
 		to_site=lambda args: ("call_method", method("lms.lms.api.add_students_to_batch")(args)),
 	),
+)
+
+ERPNEXT_DOCTYPES = [
+	"Customer",
+	"Supplier",
+	"Contact",
+	"Address",
+	"Lead",
+	"Opportunity",
+	"Item",
+	"Item Group",
+	"Item Price",
+	"Warehouse",
+	"Quotation",
+	"Sales Order",
+	"Delivery Note",
+	"Sales Invoice",
+	"Material Request",
+	"Purchase Order",
+	"Purchase Receipt",
+	"Purchase Invoice",
+	"Payment Entry",
+	"Project",
+	"Task",
+	"Issue",
+	"Company",
+]
+ERPNEXT_INSTRUCTIONS = (
+	"ERPNext on the user's own site: customers, suppliers, items, stock, quotations, orders, invoices, "
+	"payments, projects and issues. Search with list_records before creating a record, so you don't make "
+	"duplicates. Call get_record_fields before creating or updating a record type you have not used yet. "
+	"Orders, invoices and payments you create are drafts; the user submits them in ERPNext. Submitted records "
+	"can't be changed. Ask the user before update_record. Records can't be deleted here. "
+	f"{UNTRUSTED}"
+)
+ERPNEXT_READS, ERPNEXT_WRITES = record_tools("ERPNext", ERPNEXT_DOCTYPES, "SAL-ORD-2026-00001")
+
+ERPNEXT_TOOLS = (
+	*ERPNEXT_READS,
+	Tool(
+		name="get_stock_balance",
+		title="Get stock balance",
+		description="How many units of an item are in a warehouse now.",
+		properties={
+			"item_code": {"type": "string", "minLength": 1, "description": "The item's code."},
+			"warehouse": {
+				"type": "string",
+				"minLength": 1,
+				"description": "The warehouse's name, such as Stores - AC.",
+			},
+		},
+		required=("item_code", "warehouse"),
+		read_only=True,
+		destructive=False,
+		to_site=lambda args: ("call_method", method("erpnext.stock.utils.get_stock_balance")(args)),
+	),
+	*ERPNEXT_WRITES,
 )
