@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 
 from mcp_gateway.tools import (
+	BUILDER_INSTRUCTIONS,
+	BUILDER_TOOLS,
 	CRM_INSTRUCTIONS,
 	CRM_TOOLS,
 	ERPNEXT_INSTRUCTIONS,
@@ -112,4 +114,24 @@ ERPNEXT = App(
 	),
 	central_product="erpnext",
 )
-APPS = {app.slug: app for app in (CRM, HELPDESK, LMS, ERPNEXT)}
+# Traced from builder_logo.png: Builder ships no SVG mark.
+BUILDER_LOGO = (
+	"<svg viewBox='0 0 176 176' xmlns='http://www.w3.org/2000/svg'><rect width='176' height='176' rx='40'"
+	" fill='#0350AA'/><path fill='white' fill-rule='evenodd' d='M38.2 47L86.8 47L138 99.2L133.8 111L105.2"
+	" 111.2L86.8 129L76 124.8L75.8 59.2L38.2 59ZM88 67.2L87.8 109L101 98.5L118.8 98.2ZM38.2 76L56.8 76L57"
+	" 87.8L38.2 88Z'/></svg>"
+)
+BUILDER = App(
+	slug="builder",
+	name="Frappe Builder",
+	scope="builder",
+	tools=BUILDER_TOOLS,
+	instructions=BUILDER_INSTRUCTIONS,
+	logo_svg=BUILDER_LOGO,
+	access=(
+		"{client} will read and edit your website's pages, components and styles, and publish pages, as you. "
+		"It can't delete records or see anything your role doesn't allow."
+	),
+	central_product="builder",
+)
+APPS = {app.slug: app for app in (CRM, HELPDESK, LMS, ERPNEXT, BUILDER)}

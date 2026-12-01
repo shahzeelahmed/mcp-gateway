@@ -41,7 +41,7 @@ def forwarded(slug, tool, arguments):
 	return site.calls[-1][1]["params"]
 
 
-@pytest.mark.parametrize("slug", ["helpdesk", "lms", "erpnext"])
+@pytest.mark.parametrize("slug", ["helpdesk", "lms", "erpnext", "builder"])
 def test_each_app_serves_its_own_tools_and_none_deletes(slug):
 	app = APPS[slug]
 	client = app_client(FakeSiteMcp(), slug)
@@ -132,3 +132,20 @@ def test_stock_balance_asks_the_site_for_one_item_in_one_warehouse():
 		"method": "erpnext.stock.utils.get_stock_balance",
 		"args": {"item_code": "WIDGET", "warehouse": "Stores - AC"},
 	}
+
+
+def test_publishing_a_builder_page_calls_its_publish_method():
+	params = forwarded("builder", "publish_page", {"name": "page-1"})
+	assert params == {
+		"name": "call_document_method",
+		"arguments": {"doctype": "Builder Page", "name": "page-1", "method": "publish", "args": {}},
+	}
+	assert APPS["builder"].tool("publish_page").destructive
+
+
+def test_a_builder_snapshot_carries_its_label():
+	arguments = forwarded("builder", "snapshot_page", {"name": "page-1", "label": "Before hero edit"})[
+		"arguments"
+	]
+	assert arguments["method"] == "create_manual_snapshot"
+	assert arguments["args"] == {"label": "Before hero edit"}
