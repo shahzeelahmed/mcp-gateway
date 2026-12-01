@@ -1,5 +1,7 @@
 import base64
 
+import pytest
+
 from mcp_gateway.routing import is_app_path, is_gateway_path, settings_from_site_config
 
 KEY = base64.urlsafe_b64encode(b"k" * 32).decode().rstrip("=")
@@ -22,3 +24,32 @@ def test_settings_default_the_issuer_to_the_site():
 	assert settings.issuer == "https://mcp.bom.frappe.cloud"
 	assert settings.site_domains == ("frappe.cloud",)
 	assert settings.central_url is None
+
+
+@pytest.mark.parametrize(
+	"conf",
+	[
+		{
+			"mcp_gateway_app_origins": {"crm": "https://crm.mcp.frappe.cloud"},
+			"mcp_gateway_openai_challenges": {"crm": "t1"},
+		},
+		{
+			"mcp_gateway_app_origins": "crm=https://crm.mcp.frappe.cloud",
+			"mcp_gateway_openai_challenges": "crm=t1",
+		},
+	],
+)
+def test_per_app_hosts_and_tokens_come_from_site_config(conf):
+	settings = settings_from_site_config(
+		{"mcp_gateway_keys": f"k1:{KEY}", **conf}, "https://mcp.bom.frappe.cloud"
+	)
+	assert settings.app_origins == {"crm": "https://crm.mcp.frappe.cloud"}
+	assert settings.openai_challenges == {"crm": "t1"}
+
+
+def test_an_app_host_must_be_https():
+	with pytest.raises(ValueError):
+		settings_from_site_config(
+			{"mcp_gateway_keys": f"k1:{KEY}", "mcp_gateway_app_origins": {"crm": "http://crm.example.com"}},
+			"https://mcp.bom.frappe.cloud",
+		)
