@@ -41,7 +41,7 @@ def forwarded(slug, tool, arguments):
 	return site.calls[-1][1]["params"]
 
 
-@pytest.mark.parametrize("slug", ["helpdesk", "lms"])
+@pytest.mark.parametrize("slug", ["helpdesk", "lms", "erpnext"])
 def test_each_app_serves_its_own_tools_and_none_deletes(slug):
 	app = APPS[slug]
 	client = app_client(FakeSiteMcp(), slug)
@@ -105,3 +105,30 @@ def test_enrolling_more_than_fifty_never_reaches_the_site():
 	)
 	assert result["isError"] is True
 	assert site.calls == []
+
+
+@pytest.mark.parametrize("tool", ["create_record", "update_record"])
+def test_erpnext_documents_cannot_be_submitted_from_an_ai_app(tool):
+	site = FakeSiteMcp()
+	arguments = {"doctype": "Sales Invoice", "name": "SINV-1", "data": {"customer": "Acme", "docstatus": 1}}
+	if tool == "create_record":
+		arguments.pop("name")
+	result = rpc(app_client(site, "erpnext"), "erpnext", "tools/call", {"name": tool, "arguments": arguments})
+	assert result["isError"] is True
+	assert site.calls == []
+
+
+def test_erpnext_drafts_still_reach_the_site():
+	params = forwarded("erpnext", "create_record", {"doctype": "Sales Order", "data": {"customer": "Acme"}})
+	assert params == {
+		"name": "create_document",
+		"arguments": {"doctype": "Sales Order", "data": {"customer": "Acme"}},
+	}
+
+
+def test_stock_balance_asks_the_site_for_one_item_in_one_warehouse():
+	params = forwarded("erpnext", "get_stock_balance", {"item_code": "WIDGET", "warehouse": "Stores - AC"})
+	assert params["arguments"] == {
+		"method": "erpnext.stock.utils.get_stock_balance",
+		"args": {"item_code": "WIDGET", "warehouse": "Stores - AC"},
+	}
