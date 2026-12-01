@@ -42,8 +42,21 @@ On a Frappe site, set these in site config as `mcp_gateway_*` in lower case, suc
 | `GATEWAY_SITE_DOMAINS` | No | Domains a site address may be under, comma separated. Default `frappe.cloud`. |
 | `GATEWAY_CIMD_HOSTS` | No | Hosts allowed to identify a client by metadata document URL. Default `chatgpt.com,claude.ai`. |
 | `GATEWAY_CENTRAL_URL` | No | Frappe Cloud (central) origin. Shows "Continue with Frappe Cloud", which signs the person in or starts a trial and returns to `/connect/return` with their site. |
-| `GATEWAY_OPENAI_CHALLENGE` | No | Token served at `/.well-known/openai-apps-challenge` |
+| `GATEWAY_OPENAI_CHALLENGE` | No | Token served at `/.well-known/openai-apps-challenge` on any host without its own token |
+| `GATEWAY_APP_ORIGINS` | No | `crm=https://crm.mcp.example.com,...`: an app's own host. Its MCP endpoint and resource metadata move there; sign in stays on the issuer. |
+| `GATEWAY_OPENAI_CHALLENGES` | No | `crm=<token>,...`: the OpenAI verification token each app's host serves |
 | `GATEWAY_DOCS_URL`, `GATEWAY_PRIVACY_URL`, `GATEWAY_TERMS_URL` | No | Links in the protected resource metadata |
+
+## Verify with OpenAI
+
+OpenAI verifies one plugin per host, and each app is its own plugin. Give each app a host of its own, add it as a domain of the gateway site, and set both settings. In site config they can be objects:
+
+```bash
+pilot frappe --site mcp.bom.frappe.cloud set-config mcp_gateway_app_origins '{"crm": "https://crm.mcp.bom.frappe.cloud"}' --parse
+pilot frappe --site mcp.bom.frappe.cloud set-config mcp_gateway_openai_challenges '{"crm": "<token from the OpenAI portal>"}' --parse
+```
+
+The plugin's MCP URL is then `https://crm.mcp.bom.frappe.cloud/crm/mcp`. Connections made at the old address must connect again. Frappe answers every `GET /.well-known/...` itself, so the app answers the challenge from a `before_request` hook.
 
 ## Sign in
 

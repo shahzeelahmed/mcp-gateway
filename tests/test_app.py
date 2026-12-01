@@ -82,3 +82,39 @@ def test_mcp_accepts_its_own_access_token(app, client):
 def test_mcp_get_and_head(client):
 	assert client.get("/crm/mcp").status_code == 405
 	assert client.head("/crm/mcp").status_code == 200
+
+
+def per_app_hosts():
+	settings = Settings(
+		issuer=ISSUER,
+		keys={"k1": b"k" * 32},
+		current_key="k1",
+		openai_challenge="shared",
+		app_origins={"crm": "https://crm.mcp.example.com"},
+		openai_challenges={"crm": "crm-token"},
+	)
+	return create_app(settings)
+
+
+def test_each_app_host_answers_with_its_own_openai_token():
+	app = per_app_hosts()
+	assert (
+		TestClient(app, base_url="https://crm.mcp.example.com").get("/.well-known/openai-apps-challenge").text
+		== "crm-token"
+	)
+	assert TestClient(app, base_url=ISSUER).get("/.well-known/openai-apps-challenge").text == "shared"
+
+
+def test_an_app_on_its_own_host_is_its_own_resource():
+	app = per_app_hosts()
+	crm = TestClient(app, base_url="https://crm.mcp.example.com")
+	metadata = crm.get("/crm/oauth-protected-resource").json()
+	assert metadata["resource"] == "https://crm.mcp.example.com/crm/mcp"
+	assert metadata["authorization_servers"] == [ISSUER]
+	assert (
+		crm.post("/crm/mcp", json={}, headers={"Authorization": f"Bearer {access_token(app)}"}).status_code
+		== 401
+	)
+	token = access_token(app, audience="https://crm.mcp.example.com/crm/mcp")
+	ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+	assert crm.post("/crm/mcp", json=ping, headers={"Authorization": f"Bearer {token}"}).status_code == 200

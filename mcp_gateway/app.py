@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 import httpx
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
@@ -10,6 +12,7 @@ from mcp_gateway.clients import ClientResolver
 from mcp_gateway.config import Settings, load_settings
 from mcp_gateway.mcp import SiteRejectedToken, handle
 from mcp_gateway.metadata import (
+	app_origin,
 	authorization_server_metadata,
 	protected_resource_metadata,
 	resource_metadata_url,
@@ -70,7 +73,17 @@ async def protected_resource(request: Request) -> Response:
 
 
 async def openai_challenge(request: Request) -> Response:
-	challenge = request.app.state.settings.openai_challenge
+	"""OpenAI verifies one plugin per host, so each app's host answers with that app's token."""
+	settings = request.app.state.settings
+	host = request.url.hostname
+	challenge = next(
+		(
+			settings.openai_challenges[app.slug]
+			for app in APPS.values()
+			if app.slug in settings.openai_challenges and urlsplit(app_origin(settings, app)).hostname == host
+		),
+		settings.openai_challenge,
+	)
 	return PlainTextResponse(challenge) if challenge else PlainTextResponse("Not Found", 404)
 
 
