@@ -8,80 +8,148 @@ from mcp_gateway.apps import App
 
 # frappe-ui tokens (tailwind/tokens.js cssVariables), light then dark.
 TOKENS = """
-:root{--surface-base:oklch(1 0 0);--surface-gray-1:oklch(0.979 0 0);--surface-gray-2:oklch(0.964 0 0);--surface-gray-3:oklch(0.946 0 0);--surface-gray-9:oklch(0.341 0 0);--surface-gray-10:oklch(0.205 0 0);--outline-gray-2:oklch(0.913 0 0);--outline-gray-3:oklch(0.83 0 0);--outline-gray-4:oklch(0.683 0 0);--ink-base:oklch(1 0 0);--ink-gray-4:oklch(0.683 0 0);--ink-gray-5:oklch(0.586 0 0);--ink-gray-6:oklch(0.439 0 0);--ink-gray-7:oklch(0.341 0 0);--ink-gray-8:oklch(0.205 0 0);--ink-gray-9:oklch(0.168 0 0);--ink-red-4:oklch(0.556 0.198 26.552);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--surface-base:oklch(0.205 0 0);--surface-gray-1:oklch(0.239 0 0);--surface-gray-2:oklch(0.281 0 0);--surface-gray-3:oklch(0.341 0 0);--surface-gray-9:oklch(0.885 0 0);--surface-gray-10:oklch(0.979 0 0);--outline-gray-2:oklch(0.341 0 0);--outline-gray-3:oklch(0.379 0 0);--outline-gray-4:oklch(0.457 0 0);--ink-base:oklch(0.205 0 0);--ink-gray-4:oklch(0.58 0 0);--ink-gray-5:oklch(0.58 0 0);--ink-gray-6:oklch(0.683 0 0);--ink-gray-7:oklch(0.754 0 0);--ink-gray-8:oklch(0.885 0 0);--ink-gray-9:oklch(0.979 0 0);--ink-red-4:oklch(0.639 0.196 24.565);color-scheme:dark}}
+:root{--surface-base:oklch(1 0 0);--surface-gray-2:oklch(0.964 0 0);--surface-gray-3:oklch(0.946 0 0);--surface-gray-9:oklch(0.341 0 0);--surface-gray-10:oklch(0.205 0 0);--outline-gray-3:oklch(0.83 0 0);--outline-gray-4:oklch(0.683 0 0);--ink-base:oklch(1 0 0);--ink-gray-4:oklch(0.683 0 0);--ink-gray-5:oklch(0.586 0 0);--ink-gray-6:oklch(0.439 0 0);--ink-gray-8:oklch(0.205 0 0);--ink-gray-9:oklch(0.168 0 0);--ink-red-4:oklch(0.556 0.198 26.552);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--surface-base:oklch(0.205 0 0);--surface-gray-2:oklch(0.281 0 0);--surface-gray-3:oklch(0.341 0 0);--surface-gray-9:oklch(0.885 0 0);--surface-gray-10:oklch(0.979 0 0);--outline-gray-3:oklch(0.379 0 0);--outline-gray-4:oklch(0.457 0 0);--ink-base:oklch(0.205 0 0);--ink-gray-4:oklch(0.58 0 0);--ink-gray-5:oklch(0.58 0 0);--ink-gray-6:oklch(0.683 0 0);--ink-gray-8:oklch(0.885 0 0);--ink-gray-9:oklch(0.979 0 0);--ink-red-4:oklch(0.639 0.196 24.565);color-scheme:dark}}
 """
 STYLE = """
 *{box-sizing:border-box}
 body{margin:0;background:var(--surface-base);color:var(--ink-gray-8);font:14px/1.5 Inter,InterVariable,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
-.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100vh}
-.left{position:relative;display:flex;align-items:center;justify-content:center;padding:96px 24px 48px}
-.brand{position:absolute;top:28px;left:32px;display:flex;align-items:center;gap:8px;font-weight:600;color:var(--ink-gray-9)}
-.brand svg{width:22px;height:22px;border-radius:6px}
-.inner{width:100%;max-width:380px}
-.pair{display:flex;align-items:center;gap:0;margin-bottom:28px}
-.mark{width:44px;height:44px;border-radius:10px;border:1px solid var(--outline-gray-2);background:var(--surface-gray-1);display:grid;place-items:center;font-weight:600;font-size:18px;color:var(--ink-gray-7);overflow:hidden}
-.mark svg{width:44px;height:44px}
-.wire{position:relative;width:56px;height:2px;background-image:linear-gradient(90deg,var(--outline-gray-3) 50%,transparent 50%);background-size:8px 2px;animation:flow 1.2s linear infinite}
-.wire i{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--surface-base);border:1px solid var(--outline-gray-2);display:grid;place-items:center}
-.wire svg{width:12px;height:12px;stroke:var(--ink-gray-5)}
-h1{font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-0.015em;color:var(--ink-gray-9);margin:0 0 6px}
-.lead{color:var(--ink-gray-6);margin:0 0 28px}
-form{display:flex;flex-direction:column}
+.page{position:relative;min-height:100vh;overflow:hidden;display:flex;justify-content:center;padding:14vh 16px 40px;--x:50%;--y:0px}
+.backdrop{position:absolute;inset:0;width:100%;height:100%;color:var(--outline-gray-3);pointer-events:none}
+.inner{position:relative;width:100%;max-width:360px}
+.marks{position:relative;display:flex;align-items:center;width:fit-content}
+.marks::after{content:'';position:absolute;left:33px;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:1.5px solid var(--outline-gray-4);opacity:0;pointer-events:none}
+.mark{width:36px;height:36px;border-radius:28%;overflow:hidden;display:grid;place-items:center}
+.mark svg{display:block;width:100%;height:100%}
+.client{background:var(--surface-gray-2);color:var(--ink-gray-8);font-weight:600}
+.client svg{width:55%;height:55%}
+.app{margin-inline-start:-6px;box-shadow:0 0 0 3px var(--surface-base)}
+h1{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-0.01em;text-wrap:balance;color:var(--ink-gray-9);margin:24px 0 6px}
+.lead{color:var(--ink-gray-6);text-wrap:pretty;margin:0}
+.rows{margin:24px -12px 0}
+.row{--c:var(--ink-gray-8);display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer;list-style:none;transition:scale .1s}
+.row:active{scale:.985}
+.row::-webkit-details-marker{display:none}
+.row:focus-visible,.link:focus-visible,input:focus-visible,.solid:focus-visible{outline:2px solid var(--outline-gray-4);outline-offset:1px}
+.row svg{flex:none;width:16px;height:16px;stroke:currentColor}
+.row .icon{color:var(--ink-gray-5)}
+.row .go{color:var(--ink-gray-4)}
+.text{flex:1;display:flex;flex-direction:column}
+.title{font-weight:500;color:var(--ink-gray-8);transition:color .15s}
+.sub{font-size:13px;color:var(--ink-gray-5)}
+details[open] .go{rotate:180deg}
+.site{display:flex;flex-direction:column;padding:4px 12px 8px}
+.field{position:relative;display:flex;flex-direction:column}
+.ghost{position:absolute;inset:0 0 auto;height:36px;padding:0 13px;line-height:36px;white-space:pre;overflow:hidden;pointer-events:none;color:var(--ink-gray-4)}
+.ghost i{font-style:normal;color:transparent}
+.alone{padding:0;margin-top:24px}
 label{font-size:13px;font-weight:500;color:var(--ink-gray-8);margin-bottom:6px}
-input{height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--surface-gray-2);background:var(--surface-gray-2);color:var(--ink-gray-8);font:inherit;outline:none;transition:background-color .15s,border-color .15s}
+input{height:36px;padding:0 12px;border-radius:8px;border:1px solid transparent;background:var(--surface-gray-2);color:var(--ink-gray-8);font:inherit;outline:none;transition:background-color .15s,border-color .15s}
 input::placeholder{color:var(--ink-gray-4)}
-input:hover{background:var(--surface-gray-3)}
 input:focus{background:var(--surface-base);border-color:var(--outline-gray-4)}
-.hint{font-size:12px;color:var(--ink-gray-5);margin:6px 0 0}
 .error{font-size:12px;color:var(--ink-red-4);margin:6px 0 0}
-.btn{height:36px;border-radius:8px;font:inherit;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s,border-color .15s,transform .1s}
-.btn:active{transform:scale(.985)}
-.btn:disabled{cursor:default}
-.solid{border:0;background:var(--surface-gray-10);color:var(--ink-base)}
-.continue{margin-top:16px}
-.center{text-align:center;margin:10px 0 4px}
-.solid:hover{background:var(--surface-gray-9)}
-.outline{border:1px solid var(--outline-gray-2);background:var(--surface-base);color:var(--ink-gray-8)}
-.outline:hover{border-color:var(--outline-gray-3)}
-.ghost{margin-top:8px;border:0;background:transparent;color:var(--ink-gray-6)}
-.ghost:hover{color:var(--ink-gray-9)}
-.alt{margin-top:20px;padding-top:16px;border-top:1px solid var(--outline-gray-2)}
-.alt summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;font-weight:500;color:var(--ink-gray-6);transition:color .15s}
-.alt summary::-webkit-details-marker{display:none}
-.alt summary:hover{color:var(--ink-gray-9)}
-.chevron{width:14px;height:14px;stroke:currentColor;transition:transform .18s}
-.alt[open] .chevron{transform:rotate(90deg)}
-.alt > .hint{margin:4px 0 16px 20px}
-.alt[open] form{animation:rise .18s ease-out both}
-.alt form{display:flex;flex-direction:column}
+.solid{--c:var(--ink-base);height:36px;margin-top:12px;border:0;border-radius:8px;background:var(--surface-gray-10);color:var(--ink-base);font:inherit;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s,scale .1s}
+.solid:active{scale:.96}
+.solid:disabled,.row:disabled{cursor:default}
+.access{color:var(--ink-gray-6);text-wrap:pretty;margin:32px 0 0}
+.fine{font-size:12px;color:var(--ink-gray-5);margin:32px 0 0}
+.fine b{font-weight:500;color:var(--ink-gray-6)}
+.fine form{display:inline}
+.link{margin-inline-start:4px;padding:0;border:0;background:none;font:inherit;color:var(--ink-gray-6);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.fine a{color:var(--ink-gray-6);margin-inline-start:8px}
 .spin{display:none;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
 .busy .spin{display:block}
-.foot{margin:28px 0 0;font-size:12px;color:var(--ink-gray-5)}
-.foot b{font-weight:500;color:var(--ink-gray-7)}
-.foot a{color:var(--ink-gray-6)}
-.right{border-left:1px solid var(--outline-gray-2);background:var(--surface-gray-1);display:flex;align-items:center;justify-content:center;padding:48px 24px}
-h2{font-size:13px;font-weight:500;color:var(--ink-gray-5);margin:0 0 12px}
-ul{list-style:none;margin:0 0 28px;padding:0;display:flex;flex-direction:column;gap:12px}
-li{display:flex;gap:10px;color:var(--ink-gray-8)}
-li svg{flex:none;width:16px;height:16px;margin-top:2px;stroke:var(--ink-gray-5)}
-.note{font-size:12px;color:var(--ink-gray-5);margin:0;padding-top:20px;border-top:1px solid var(--outline-gray-2)}
-.rise{animation:rise .18s ease-out both}
-.still .rise{animation:none}
-.rise:nth-child(2){animation-delay:.04s}.rise:nth-child(3){animation-delay:.08s}.rise:nth-child(4){animation-delay:.12s}.rise:nth-child(5){animation-delay:.16s}
-@keyframes rise{from{opacity:0;transform:translateY(4px)}}
-@keyframes flow{to{background-position:16px 0}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media (max-width:900px){.split{grid-template-columns:1fr}.right{border-left:0;border-top:1px solid var(--outline-gray-2)}.left{padding-top:88px}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.lit-dots{color:var(--ink-gray-5);opacity:0;transition:opacity .4s;-webkit-mask-image:radial-gradient(150px circle at var(--x) var(--y),#000,transparent 75%);mask-image:radial-gradient(150px circle at var(--x) var(--y),#000,transparent 75%)}
+.page.lit .lit-dots{opacity:1}
+.progress{position:fixed;inset:0 0 auto;height:2px;overflow:hidden;opacity:0;transition:opacity .2s;pointer-events:none}
+.progress::before{content:'';position:absolute;inset:0;width:40%;border-radius:2px;background:var(--ink-gray-8)}
+.connecting .progress{opacity:1}
+.busy .label,.busy .title{background:linear-gradient(90deg,var(--c) 35%,color-mix(in oklch,var(--c) 35%,transparent) 50%,var(--c) 65%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+@media (hover:hover){.solid:hover{background:var(--surface-gray-9)}.row:hover .title,.link:hover,.fine a:hover{color:var(--ink-gray-9)}.row:hover .next{translate:2px 0}}
+@media (prefers-reduced-motion:no-preference){.go{transition:rotate .15s ease-out,translate .15s ease-out}details[open] .site{animation:open .18s cubic-bezier(.2,0,0,1)}
+.client{animation:from-left .7s cubic-bezier(.2,1.3,.4,1) both}
+.app{animation:from-right .7s cubic-bezier(.2,1.3,.4,1) .05s both}
+.marks::after{animation:ring .9s ease-out .55s}
+.connecting .marks::after{animation:ring 1.4s ease-out infinite}
+.rise{animation:rise .5s cubic-bezier(.2,.8,.2,1) .2s both}
+.shake{animation:shake .32s ease-in-out .35s}
+.error{animation:rise .3s ease .4s both}
+.connecting .progress::before{animation:slide 1.1s cubic-bezier(.4,0,.2,1) infinite}
+.busy .label,.busy .title{animation:shimmer 1.2s linear infinite}}
+@keyframes from-left{from{opacity:0;translate:-14px 0}}
+@keyframes from-right{from{opacity:0;translate:14px 0}}
+@keyframes ring{from{opacity:.8;scale:1}to{opacity:0;scale:4}}
+@keyframes rise{from{opacity:0;translate:0 6px}}
+@keyframes shake{25%{translate:-4px 0}50%{translate:4px 0}75%{translate:-2px 0}}
+@keyframes slide{from{translate:-100% 0}to{translate:250% 0}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes open{from{opacity:0;translate:0 -4px}}
+@keyframes spin{to{rotate:360deg}}
 """
 SCRIPT = """
-document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',e=>{const b=e.submitter;if(b&&b.value!=='cancel'){b.classList.add('busy');b.querySelector('.label').textContent='Connecting';}setTimeout(()=>document.querySelectorAll('button').forEach(x=>x.disabled=true),0);}));
+const page=document.querySelector('.page');
+document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',e=>{const b=e.submitter;const s=form.querySelector('[data-suffix]');if(s&&s.value&&!s.value.includes('.'))s.value+=s.dataset.suffix;if(b&&b.value!=='cancel'){b.classList.add('busy');page.classList.add('connecting');const l=b.querySelector('.label');if(l)l.textContent='Connecting';}setTimeout(()=>document.querySelectorAll('button').forEach(x=>x.disabled=true),0);}));
+document.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)d.querySelector('input')?.focus();}));
+document.querySelectorAll('[data-suffix]').forEach(input=>{const ghost=input.parentNode.querySelector('.ghost');const sync=()=>{const v=input.value;ghost.replaceChildren();if(v&&!/[.\\s]/.test(v)){const i=document.createElement('i');i.textContent=v;ghost.append(i,input.dataset.suffix);}};input.addEventListener('input',sync);input.addEventListener('keydown',e=>{const end=input.selectionStart===input.value.length;if(ghost.textContent&&end&&((e.key==='Tab'&&!e.shiftKey)||e.key==='ArrowRight')){e.preventDefault();input.value+=input.dataset.suffix;sync();}});sync();});
+if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches){let f=0;addEventListener('pointermove',e=>{if(f)return;f=requestAnimationFrame(()=>{f=0;page.style.setProperty('--x',e.pageX+'px');page.style.setProperty('--y',e.pageY+'px');page.classList.add('lit');});});document.documentElement.addEventListener('pointerleave',()=>page.classList.remove('lit'));}
 """
-CHECK = "<svg viewBox='0 0 16 16' fill='none' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 8.5l3 3 6-7'/></svg>"
-CROSS = "<svg viewBox='0 0 16 16' fill='none' stroke-width='1.5' stroke-linecap='round'><path d='M4.5 4.5l7 7M11.5 4.5l-7 7'/></svg>"
-CHEVRON = "<svg class='chevron' viewBox='0 0 16 16' fill='none' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 4l4 4-4 4'/></svg>"
-LOCK = "<svg viewBox='0 0 16 16' fill='none' stroke-width='1.5' stroke-linecap='round'><rect x='3.5' y='7' width='9' height='6.5' rx='1.5'/><path d='M5.5 7V5a2.5 2.5 0 0 1 5 0v2'/></svg>"
+ICON = "<svg viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' class='{cls}'>{path}</svg>"
+CLOUD = ICON.format(cls="icon", path="<path d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/>")
+GLOBE = ICON.format(
+	cls="icon",
+	path="<circle cx='12' cy='12' r='10'/><path d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'/><path d='M2 12h20'/>",
+)
+CHEVRON_RIGHT = ICON.format(cls="go next", path="<path d='m9 18 6-6-6-6'/>")
+CHEVRON_DOWN = ICON.format(cls="go", path="<path d='m6 9 6 6 6-6'/>")
+# The faint dot field behind the page, fading out from the top.
+BACKDROP = (
+	"<svg class='backdrop' aria-hidden='true'><defs>"
+	"<pattern id='dots' width='18' height='18' patternUnits='userSpaceOnUse'><circle cx='1' cy='1' r='1' fill='currentColor'/></pattern>"
+	"<radialGradient id='fade' cx='50%' cy='0%' r='70%'><stop offset='0%' stop-color='white'/>"
+	"<stop offset='100%' stop-color='white' stop-opacity='0'/></radialGradient>"
+	"<mask id='fademask'><rect width='100%' height='100%' fill='url(#fade)'/></mask></defs>"
+	"<rect width='100%' height='100%' fill='url(#dots)' mask='url(#fademask)'/></svg>"
+	"<svg class='backdrop lit-dots' aria-hidden='true'><rect width='100%' height='100%' fill='url(#dots)'/></svg>"
+)
+CLAUDE_LOGO = (
+	"<svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path d='M4.709 15.955l4.72-2.647.08-.23"
+	"-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06"
+	" 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1"
+	".336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365"
+	".304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729"
+	"L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01"
+	"l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-"
+	".364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1."
+	"064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.3"
+	"95-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.47"
+	"4.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.1"
+	"27.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.1"
+	"7.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-"
+	".461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945"
+	"-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.1"
+	"32 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z' fill='#D97757'/></svg>"
+)
+CHATGPT_LOGO = (
+	"<svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path fill='currentColor' fill-rule='eve"
+	"nodd' d='M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.85"
+	"4 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10."
+	"609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309"
+	".76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-"
+	".238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.42"
+	"8.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 "
+	"0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238."
+	"238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.1"
+	"88-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 0"
+	"1-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.1"
+	"67.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2."
+	"83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-."
+	"5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a"
+	"5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-"
+	".19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z'/></s"
+	"vg>"
+)
+# Marks for AI apps, chosen by the verified redirect host, never by the name a client registers.
+CLIENT_LOGOS = {"claude.ai": CLAUDE_LOGO, "claude.com": CLAUDE_LOGO, "chatgpt.com": CHATGPT_LOGO}
 
 
 @dataclass(frozen=True)
@@ -98,6 +166,7 @@ class Consent:
 	privacy_url: str | None = None
 	error: str = ""
 	site: str = ""
+	site_suffix: str = ""
 
 
 def page(title: str, body: str, status: int = 200) -> HTMLResponse:
@@ -108,91 +177,80 @@ def page(title: str, body: str, status: int = 200) -> HTMLResponse:
 		"<!doctype html><html lang='en'><head><meta charset='utf-8'>"
 		"<meta name='viewport' content='width=device-width,initial-scale=1'>"
 		f"<title>{escape(title)}</title><style>{TOKENS}{STYLE}</style></head>"
-		f"<body>{body}<script nonce='{nonce}'>{SCRIPT}</script></body></html>"
+		f"<body><div class='page'>{BACKDROP}<div class='progress'></div><main class='inner'>{body}</main></div>"
+		f"<script nonce='{nonce}'>{SCRIPT}</script></body></html>"
 	)
 	return HTMLResponse(html, status_code=status, headers=headers | {"Cache-Control": "no-store"})
 
 
-def brand(app: App | None) -> str:
-	if not app:
-		return ""
-	return f"<header class='brand'>{app.logo_svg}<span>{escape(app.name)}</span></header>"
-
-
 def error_page(message: str, status: int = 400, app: App | None = None) -> HTMLResponse:
-	body = f"""<div class='split' style='grid-template-columns:1fr'><main class='left'>{brand(app)}<div class='inner'>
-<h1 class='rise'>Can't connect</h1><p class='lead rise'>{escape(message)}</p>
-<p class='foot rise'>Close this tab and connect again from your AI app.</p></div></main></div>"""
+	mark = (
+		f"<div class='marks' aria-hidden='true'><span class='mark'>{app.logo_svg}</span></div>" if app else ""
+	)
+	body = f"""{mark}<h1>Can't connect</h1><p class='lead'>{escape(message)}</p>
+<div class='fine'>Close this tab and connect again from your AI app.</div>"""
 	return page("Can't connect", body, status)
 
 
 def consent_page(consent: Consent) -> HTMLResponse:
-	"""Asks the person to allow the AI app, then how to find their site."""
-	app, client = consent.app, escape(consent.client_name)
-	still = " still" if consent.error else ""
-	body = f"""<div class='split{still}'><main class='left'>{brand(app)}<div class='inner'>
-{pair(consent)}
-<h1 class='rise'>Connect {client} to {escape(app.name)}</h1>
-<p class='lead rise'>{client} will read and change records in your {escape(app.name)} as you.</p>
-{form(consent)}
-{footer(consent)}
-</div></main>{abilities(consent)}</div>"""
+	"""Asks the person to allow the AI app, then how they sign in to their site."""
+	app, client = escape(consent.app.name), escape(consent.client_name)
+	lead = "Choose how you sign in." if consent.frappe_cloud else f"Sign in to your {app} site to continue."
+	body = f"""{marks(consent)}<div class='rise'>
+<h1>{client} wants access to {app}</h1>
+<p class='lead'>{lead}</p>
+{sign_in(consent)}
+<p class='access'>{escape(consent.app.access.format(client=consent.client_name))}</p>
+{footer(consent)}</div>"""
 	return page(f"Connect {consent.client_name}", body, 400 if consent.error else 200)
 
 
-def pair(consent: Consent) -> str:
-	initial = escape(consent.client_name[:1].upper() or "A")
-	return f"""<div class='pair rise' aria-hidden='true'><span class='mark'>{initial}</span>
-<span class='wire'><i>{LOCK}</i></span><span class='mark'>{consent.app.logo_svg}</span></div>"""
+def marks(consent: Consent) -> str:
+	logo = CLIENT_LOGOS.get(consent.redirect_host) or escape(consent.client_name[:1].upper() or "A")
+	return f"""<div class='marks' aria-hidden='true'><span class='mark client'>{logo}</span>
+<span class='mark app'>{consent.app.logo_svg}</span></div>"""
 
 
-def form(consent: Consent) -> str:
-	"""Frappe Cloud first. The site address sits behind a link, for people with only a site login."""
-	token = f"<input type='hidden' name='consent' value='{escape(consent.token)}'>"
-	cancel = (
-		"<button class='btn ghost' name='action' value='cancel'><span class='label'>Cancel</span></button>"
-	)
+def token_field(consent: Consent) -> str:
+	return f"<input type='hidden' name='consent' value='{escape(consent.token)}'>"
+
+
+def sign_in(consent: Consent) -> str:
+	"""Frappe Cloud and the site address as two rows. Without Frappe Cloud, only the site address."""
 	if not consent.frappe_cloud:
-		return f"<form method='post' action='/authorize' class='rise'>{token}{site_fields(consent, 'solid')}{cancel}</form>"
+		return site_form(consent, "site alone", label=True)
 	opened = " open" if consent.error else ""
-	return f"""<form method='post' action='/authorize' class='rise'>{token}
-<button class='btn solid first' name='action' value='frappe_cloud'><span class='spin'></span><span class='label'>Continue with Frappe Cloud</span></button>
-<p class='hint center'>Sign in, then pick your site or start a free trial.</p>
-{cancel}</form>
-<details class='alt rise'{opened}><summary>{CHEVRON}<span>Sign in with your site address</span></summary>
-<p class='hint'>For team members who sign in to their site directly.</p>
-<form method='post' action='/authorize'>{token}{site_fields(consent, "outline")}</form>
-</details>"""
+	return f"""<div class='rows'>
+<form method='post' action='/authorize'>{token_field(consent)}
+<button class='row' name='action' value='frappe_cloud'>{CLOUD}<span class='text'><span class='title'>Frappe Cloud</span>
+<span class='sub'>Pick your site or start a free trial</span></span><span class='spin'></span>{CHEVRON_RIGHT}</button></form>
+<details{opened}><summary class='row'>{GLOBE}<span class='text'><span class='title'>Site address</span>
+<span class='sub'>If you sign in to {escape(consent.app.name)} directly</span></span>{CHEVRON_DOWN}</summary>
+{site_form(consent, "site")}</details>
+</div>"""
 
 
-def site_fields(consent: Consent, button: str) -> str:
+def site_form(consent: Consent, cls: str, label: bool = False) -> str:
 	"""Its own form, so Enter in the field always means Continue with this site."""
-	error = f"<p class='error' role='alert'>{escape(consent.error)}</p>" if consent.error else ""
-	hint = "" if error else f"<p class='hint'>The address you open {escape(consent.app.name)} at.</p>"
-	invalid = "aria-invalid='true'" if error else ""
-	return f"""<label for='site'>Your site</label>
-<input id='site' name='site' value='{escape(consent.site)}' placeholder='yourcompany.frappe.cloud' autocomplete='url' autocapitalize='off' spellcheck='false' {invalid}>
-{error}{hint}
-<button class='btn {button} continue' name='action' value='allow'><span class='spin'></span><span class='label'>Continue</span></button>"""
+	error = (
+		f"<p class='error' id='site-error' role='alert'>{escape(consent.error)}</p>" if consent.error else ""
+	)
+	invalid = "aria-invalid='true' aria-describedby='site-error'" if error else ""
+	named = "<label for='site'>Site address</label>" if label else ""
+	labelled = "" if label else "aria-label='Site address'"
+	suffix = f"data-suffix='{escape(consent.site_suffix)}'" if consent.site_suffix else ""
+	shake = " shake" if error else ""
+	return f"""<form method='post' action='/authorize' class='{cls}'>{token_field(consent)}{named}
+<div class='field{shake}'><input id='site' name='site' value='{escape(consent.site)}' placeholder='yourcompany.frappe.cloud' autocomplete='url' autocapitalize='off' spellcheck='false' {labelled} {invalid} {suffix}><span class='ghost' aria-hidden='true'></span></div>
+{error}<button class='solid' name='action' value='allow'><span class='spin'></span><span class='label'>Continue</span></button></form>"""
 
 
 def footer(consent: Consent) -> str:
-	links = [
+	links = "".join(
 		f"<a href='{escape(url)}' target='_blank' rel='noopener'>{label}</a>"
 		for label, url in (("Terms", consent.terms_url), ("Privacy", consent.privacy_url))
 		if url
-	]
+	)
 	warning = " A program on this computer will receive access." if consent.loopback else ""
-	return f"""<p class='foot rise'>Access goes to <b>{escape(consent.redirect_host)}</b>.{warning}
-You can disconnect any time from {escape(consent.client_name)} or your site. {" · ".join(links)}</p>"""
-
-
-def abilities(consent: Consent) -> str:
-	client = escape(consent.client_name)
-	can = "".join(f"<li>{CHECK}<span>{escape(item)}</span></li>" for item in consent.app.can)
-	cannot = "".join(f"<li>{CROSS}<span>{escape(item)}</span></li>" for item in consent.app.cannot)
-	return f"""<aside class='right'><div class='inner'>
-<h2 class='rise'>{client} can</h2><ul class='rise'>{can}</ul>
-<h2 class='rise'>{client} can't</h2><ul class='rise'>{cannot}</ul>
-<p class='note rise'>Your site checks every request against your role. This connection stores nothing from your {escape(consent.app.name)}.</p>
-</div></aside>"""
+	return f"""<div class='fine'>Access goes to <b>{escape(consent.redirect_host)}</b>.{warning}
+<form method='post' action='/authorize'>{token_field(consent)}<button class='link' name='action' value='cancel'>Cancel</button></form>{links}</div>"""

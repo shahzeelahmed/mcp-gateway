@@ -69,8 +69,8 @@ def site():
 	return FakeSite()
 
 
-def make_client(site, resolver=public):
-	settings = Settings(issuer=ISSUER, keys={"k1": b"k" * 32}, current_key="k1")
+def make_client(site, resolver=public, **overrides):
+	settings = Settings(issuer=ISSUER, keys={"k1": b"k" * 32}, current_key="k1", **overrides)
 	app = create_app(settings, http=httpx.AsyncClient(transport=httpx.MockTransport(site)), resolver=resolver)
 	return TestClient(app, base_url=ISSUER, follow_redirects=False)
 
@@ -150,10 +150,33 @@ def test_request_without_pkce_goes_back_with_an_error(client):
 
 def test_consent_page_names_the_app_and_cannot_be_framed(client):
 	page = client.get("/authorize", params=authorize_params(registered(client)))
-	assert "Connect Claude to Frappe CRM" in page.text
+	assert "Claude wants access to Frappe CRM" in page.text
+	assert "#D97757" in page.text
 	assert "claude.ai" in page.text
 	assert page.headers["x-frame-options"] == "DENY"
 	assert "__Host-gw_consent" in page.headers["set-cookie"]
+
+
+def test_site_field_completes_the_only_site_domain(client):
+	page = client.get("/authorize", params=authorize_params(registered(client)))
+	assert "data-suffix='.frappe.cloud'" in page.text
+
+
+def test_site_field_has_no_completion_with_several_site_domains(site):
+	client = make_client(site, site_domains=("frappe.cloud", "example.com"))
+	page = client.get("/authorize", params=authorize_params(registered(client)))
+	assert "data-suffix='" not in page.text
+
+
+def test_a_client_only_named_claude_does_not_get_claudes_logo(client):
+	loopback = "http://127.0.0.1:33418/callback"
+	client_id = client.post("/register", json={"client_name": "Claude", "redirect_uris": [loopback]}).json()[
+		"client_id"
+	]
+	page = client.get("/authorize", params=authorize_params(client_id, redirect_uri=loopback))
+	assert "Claude wants access to Frappe CRM" in page.text
+	assert "#D97757" not in page.text
+	assert "<span class='mark client'>C</span>" in page.text
 
 
 def test_consent_from_another_browser_is_refused(client, site):
@@ -296,7 +319,7 @@ def test_revoke_revokes_at_the_site(client, site):
 
 def test_chatgpt_signs_in_with_its_metadata_document(client):
 	page = client.get("/authorize", params=authorize_params(CHATGPT))
-	assert "Connect ChatGPT to Frappe CRM" in page.text
+	assert "ChatGPT wants access to Frappe CRM" in page.text
 
 
 def test_token_path_is_the_frappe_one(client, site):

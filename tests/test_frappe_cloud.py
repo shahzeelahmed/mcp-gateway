@@ -32,11 +32,10 @@ def to_frappe_cloud(client):
 
 def test_button_shows_only_when_frappe_cloud_is_set_up(client):
 	params = authorize_params(registered(client))
-	assert "Continue with Frappe Cloud" in client.get("/authorize", params=params).text
+	assert "value='frappe_cloud'" in client.get("/authorize", params=params).text
 	other = make_client(central_url=None)
 	assert (
-		"Continue with Frappe Cloud"
-		not in other.get("/authorize", params=authorize_params(registered(other))).text
+		"value='frappe_cloud'" not in other.get("/authorize", params=authorize_params(registered(other))).text
 	)
 
 
@@ -74,8 +73,8 @@ def test_return_with_a_site_outside_frappe_cloud_is_refused(client):
 
 def test_site_address_is_behind_a_link_until_it_needs_fixing(client):
 	page = client.get("/authorize", params=authorize_params(registered(client)))
-	assert "<details class='alt rise'>" in page.text
+	assert "<details>" in page.text
 	refused = client.post(
 		"/authorize", data={"consent": consent_token(page), "site": "example.com", "action": "allow"}
 	)
-	assert "<details class='alt rise' open>" in refused.text
+	assert "<details open>" in refused.text

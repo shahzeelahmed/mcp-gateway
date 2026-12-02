@@ -468,3 +468,68 @@ ERPNEXT_TOOLS = (
 	),
 	*ERPNEXT_WRITES,
 )
+
+BUILDER_DOCTYPES = [
+	"Builder Page",
+	"Builder Component",
+	"Builder Token",
+	"Builder Client Script",
+	"Builder Snapshot",
+	"Builder Project Folder",
+	"Block Template",
+]
+PAGE = name_field("page-5c4a2b1d")
+BUILDER_INSTRUCTIONS = (
+	"Frappe Builder on the user's own site: website pages, components, design tokens and page scripts. "
+	"A page's block tree is JSON stored as a string in draft_blocks (or blocks while the draft is empty); "
+	"write the whole tree back with the modified value you read, so a newer save is not overwritten. "
+	"Call snapshot_page before you first change a page. Visitors see a page's blocks only after publish_page; "
+	"ask the user before publishing. Everything else, such as components, tokens and scripts, is live when saved, "
+	"so ask before update_record on those. Records can't be deleted here. "
+	f"{UNTRUSTED}"
+)
+BUILDER_READS, BUILDER_WRITES = record_tools("Builder", BUILDER_DOCTYPES, "page-5c4a2b1d")
+
+BUILDER_TOOLS = (
+	*BUILDER_READS,
+	*BUILDER_WRITES,
+	Tool(
+		name="snapshot_page",
+		title="Snapshot a page",
+		description="Save a copy of a page's current blocks, to restore later. Do this before you first change a page.",
+		properties={
+			"name": PAGE,
+			"label": {"type": "string", "minLength": 1, "description": "What the snapshot is for."},
+		},
+		required=("name", "label"),
+		read_only=False,
+		destructive=False,
+		to_site=lambda args: (
+			"call_document_method",
+			document_method("Builder Page", "create_manual_snapshot")(args),
+		),
+	),
+	Tool(
+		name="restore_snapshot",
+		title="Restore a snapshot",
+		description="Put a snapshot's blocks back into the page's draft. The live page doesn't change until it's published.",
+		properties={"name": PAGE, "snapshot": name_field("a Builder Snapshot name")},
+		required=("name", "snapshot"),
+		read_only=False,
+		destructive=True,
+		to_site=lambda args: (
+			"call_document_method",
+			document_method("Builder Page", "restore_snapshot")(args),
+		),
+	),
+	Tool(
+		name="publish_page",
+		title="Publish a page",
+		description="Make a page's draft live for visitors. Ask the user first. Returns the page's route.",
+		properties={"name": PAGE},
+		required=("name",),
+		read_only=False,
+		destructive=True,
+		to_site=lambda args: ("call_document_method", document_method("Builder Page", "publish")(args)),
+	),
+)
