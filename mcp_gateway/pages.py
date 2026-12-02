@@ -14,10 +14,11 @@ TOKENS = """
 STYLE = """
 *{box-sizing:border-box}
 body{margin:0;background:var(--surface-base);color:var(--ink-gray-8);font:14px/1.5 Inter,InterVariable,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
-.page{position:relative;min-height:100vh;overflow:hidden;display:flex;justify-content:center;padding:14vh 16px 40px}
+.page{position:relative;min-height:100vh;overflow:hidden;display:flex;justify-content:center;padding:14vh 16px 40px;--x:50%;--y:0px}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;color:var(--outline-gray-3);pointer-events:none}
 .inner{position:relative;width:100%;max-width:360px}
-.marks{display:flex;align-items:center}
+.marks{position:relative;display:flex;align-items:center;width:fit-content}
+.marks::after{content:'';position:absolute;left:33px;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:1.5px solid var(--outline-gray-4);opacity:0;pointer-events:none}
 .mark{width:36px;height:36px;border-radius:28%;overflow:hidden;display:grid;place-items:center}
 .mark svg{display:block;width:100%;height:100%}
 .client{background:var(--surface-gray-2);color:var(--ink-gray-8);font-weight:600}
@@ -26,7 +27,8 @@ body{margin:0;background:var(--surface-base);color:var(--ink-gray-8);font:14px/1
 h1{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-0.01em;text-wrap:balance;color:var(--ink-gray-9);margin:24px 0 6px}
 .lead{color:var(--ink-gray-6);text-wrap:pretty;margin:0}
 .rows{margin:24px -12px 0}
-.row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer;list-style:none}
+.row{--c:var(--ink-gray-8);display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer;list-style:none;transition:scale .1s}
+.row:active{scale:.985}
 .row::-webkit-details-marker{display:none}
 .row:focus-visible,.link:focus-visible,input:focus-visible,.solid:focus-visible{outline:2px solid var(--outline-gray-4);outline-offset:1px}
 .row svg{flex:none;width:16px;height:16px;stroke:currentColor}
@@ -37,13 +39,16 @@ h1{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-0.01em;text-wr
 .sub{font-size:13px;color:var(--ink-gray-5)}
 details[open] .go{rotate:180deg}
 .site{display:flex;flex-direction:column;padding:4px 12px 8px}
+.field{position:relative;display:flex;flex-direction:column}
+.ghost{position:absolute;inset:0 0 auto;height:36px;padding:0 13px;line-height:36px;white-space:pre;overflow:hidden;pointer-events:none;color:var(--ink-gray-4)}
+.ghost i{font-style:normal;color:transparent}
 .alone{padding:0;margin-top:24px}
 label{font-size:13px;font-weight:500;color:var(--ink-gray-8);margin-bottom:6px}
 input{height:36px;padding:0 12px;border-radius:8px;border:1px solid transparent;background:var(--surface-gray-2);color:var(--ink-gray-8);font:inherit;outline:none;transition:background-color .15s,border-color .15s}
 input::placeholder{color:var(--ink-gray-4)}
 input:focus{background:var(--surface-base);border-color:var(--outline-gray-4)}
 .error{font-size:12px;color:var(--ink-red-4);margin:6px 0 0}
-.solid{height:36px;margin-top:12px;border:0;border-radius:8px;background:var(--surface-gray-10);color:var(--ink-base);font:inherit;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s,scale .1s}
+.solid{--c:var(--ink-base);height:36px;margin-top:12px;border:0;border-radius:8px;background:var(--surface-gray-10);color:var(--ink-base);font:inherit;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s,scale .1s}
 .solid:active{scale:.96}
 .solid:disabled,.row:disabled{cursor:default}
 .access{color:var(--ink-gray-6);text-wrap:pretty;margin:32px 0 0}
@@ -54,14 +59,39 @@ input:focus{background:var(--surface-base);border-color:var(--outline-gray-4)}
 .fine a{color:var(--ink-gray-6);margin-inline-start:8px}
 .spin{display:none;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
 .busy .spin{display:block}
-@media (hover:hover){.solid:hover{background:var(--surface-gray-9)}.row:hover .title,.link:hover,.fine a:hover{color:var(--ink-gray-9)}}
-@media (prefers-reduced-motion:no-preference){.go{transition:rotate .15s ease-out}details[open] .site{animation:open .18s cubic-bezier(.2,0,0,1)}}
+.lit-dots{color:var(--ink-gray-5);opacity:0;transition:opacity .4s;-webkit-mask-image:radial-gradient(150px circle at var(--x) var(--y),#000,transparent 75%);mask-image:radial-gradient(150px circle at var(--x) var(--y),#000,transparent 75%)}
+.page.lit .lit-dots{opacity:1}
+.progress{position:fixed;inset:0 0 auto;height:2px;overflow:hidden;opacity:0;transition:opacity .2s;pointer-events:none}
+.progress::before{content:'';position:absolute;inset:0;width:40%;border-radius:2px;background:var(--ink-gray-8)}
+.connecting .progress{opacity:1}
+.busy .label,.busy .title{background:linear-gradient(90deg,var(--c) 35%,color-mix(in oklch,var(--c) 35%,transparent) 50%,var(--c) 65%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+@media (hover:hover){.solid:hover{background:var(--surface-gray-9)}.row:hover .title,.link:hover,.fine a:hover{color:var(--ink-gray-9)}.row:hover .next{translate:2px 0}}
+@media (prefers-reduced-motion:no-preference){.go{transition:rotate .15s ease-out,translate .15s ease-out}details[open] .site{animation:open .18s cubic-bezier(.2,0,0,1)}
+.client{animation:from-left .7s cubic-bezier(.2,1.3,.4,1) both}
+.app{animation:from-right .7s cubic-bezier(.2,1.3,.4,1) .05s both}
+.marks::after{animation:ring .9s ease-out .55s}
+.connecting .marks::after{animation:ring 1.4s ease-out infinite}
+.rise{animation:rise .5s cubic-bezier(.2,.8,.2,1) .2s both}
+.shake{animation:shake .32s ease-in-out .35s}
+.error{animation:rise .3s ease .4s both}
+.connecting .progress::before{animation:slide 1.1s cubic-bezier(.4,0,.2,1) infinite}
+.busy .label,.busy .title{animation:shimmer 1.2s linear infinite}}
+@keyframes from-left{from{opacity:0;translate:-14px 0}}
+@keyframes from-right{from{opacity:0;translate:14px 0}}
+@keyframes ring{from{opacity:.8;scale:1}to{opacity:0;scale:4}}
+@keyframes rise{from{opacity:0;translate:0 6px}}
+@keyframes shake{25%{translate:-4px 0}50%{translate:4px 0}75%{translate:-2px 0}}
+@keyframes slide{from{translate:-100% 0}to{translate:250% 0}}
+@keyframes shimmer{to{background-position:-200% 0}}
 @keyframes open{from{opacity:0;translate:0 -4px}}
 @keyframes spin{to{rotate:360deg}}
 """
 SCRIPT = """
-document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',e=>{const b=e.submitter;if(b&&b.value!=='cancel'){b.classList.add('busy');const l=b.querySelector('.label');if(l)l.textContent='Connecting';}setTimeout(()=>document.querySelectorAll('button').forEach(x=>x.disabled=true),0);}));
+const page=document.querySelector('.page');
+document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',e=>{const b=e.submitter;const s=form.querySelector('[data-suffix]');if(s&&s.value&&!s.value.includes('.'))s.value+=s.dataset.suffix;if(b&&b.value!=='cancel'){b.classList.add('busy');page.classList.add('connecting');const l=b.querySelector('.label');if(l)l.textContent='Connecting';}setTimeout(()=>document.querySelectorAll('button').forEach(x=>x.disabled=true),0);}));
 document.querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)d.querySelector('input')?.focus();}));
+document.querySelectorAll('[data-suffix]').forEach(input=>{const ghost=input.parentNode.querySelector('.ghost');const sync=()=>{const v=input.value;ghost.replaceChildren();if(v&&!/[.\\s]/.test(v)){const i=document.createElement('i');i.textContent=v;ghost.append(i,input.dataset.suffix);}};input.addEventListener('input',sync);input.addEventListener('keydown',e=>{const end=input.selectionStart===input.value.length;if(ghost.textContent&&end&&((e.key==='Tab'&&!e.shiftKey)||e.key==='ArrowRight')){e.preventDefault();input.value+=input.dataset.suffix;sync();}});sync();});
+if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches){let f=0;addEventListener('pointermove',e=>{if(f)return;f=requestAnimationFrame(()=>{f=0;page.style.setProperty('--x',e.pageX+'px');page.style.setProperty('--y',e.pageY+'px');page.classList.add('lit');});});document.documentElement.addEventListener('pointerleave',()=>page.classList.remove('lit'));}
 """
 ICON = "<svg viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' class='{cls}'>{path}</svg>"
 CLOUD = ICON.format(cls="icon", path="<path d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/>")
@@ -69,7 +99,7 @@ GLOBE = ICON.format(
 	cls="icon",
 	path="<circle cx='12' cy='12' r='10'/><path d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'/><path d='M2 12h20'/>",
 )
-CHEVRON_RIGHT = ICON.format(cls="go", path="<path d='m9 18 6-6-6-6'/>")
+CHEVRON_RIGHT = ICON.format(cls="go next", path="<path d='m9 18 6-6-6-6'/>")
 CHEVRON_DOWN = ICON.format(cls="go", path="<path d='m6 9 6 6 6-6'/>")
 # The faint dot field behind the page, fading out from the top.
 BACKDROP = (
@@ -79,6 +109,7 @@ BACKDROP = (
 	"<stop offset='100%' stop-color='white' stop-opacity='0'/></radialGradient>"
 	"<mask id='fademask'><rect width='100%' height='100%' fill='url(#fade)'/></mask></defs>"
 	"<rect width='100%' height='100%' fill='url(#dots)' mask='url(#fademask)'/></svg>"
+	"<svg class='backdrop lit-dots' aria-hidden='true'><rect width='100%' height='100%' fill='url(#dots)'/></svg>"
 )
 CLAUDE_LOGO = (
 	"<svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path d='M4.709 15.955l4.72-2.647.08-.23"
@@ -135,6 +166,7 @@ class Consent:
 	privacy_url: str | None = None
 	error: str = ""
 	site: str = ""
+	site_suffix: str = ""
 
 
 def page(title: str, body: str, status: int = 200) -> HTMLResponse:
@@ -145,7 +177,7 @@ def page(title: str, body: str, status: int = 200) -> HTMLResponse:
 		"<!doctype html><html lang='en'><head><meta charset='utf-8'>"
 		"<meta name='viewport' content='width=device-width,initial-scale=1'>"
 		f"<title>{escape(title)}</title><style>{TOKENS}{STYLE}</style></head>"
-		f"<body><div class='page'>{BACKDROP}<main class='inner'>{body}</main></div>"
+		f"<body><div class='page'>{BACKDROP}<div class='progress'></div><main class='inner'>{body}</main></div>"
 		f"<script nonce='{nonce}'>{SCRIPT}</script></body></html>"
 	)
 	return HTMLResponse(html, status_code=status, headers=headers | {"Cache-Control": "no-store"})
@@ -164,12 +196,12 @@ def consent_page(consent: Consent) -> HTMLResponse:
 	"""Asks the person to allow the AI app, then how they sign in to their site."""
 	app, client = escape(consent.app.name), escape(consent.client_name)
 	lead = "Choose how you sign in." if consent.frappe_cloud else f"Sign in to your {app} site to continue."
-	body = f"""{marks(consent)}
+	body = f"""{marks(consent)}<div class='rise'>
 <h1>{client} wants access to {app}</h1>
 <p class='lead'>{lead}</p>
 {sign_in(consent)}
 <p class='access'>{escape(consent.app.access.format(client=consent.client_name))}</p>
-{footer(consent)}"""
+{footer(consent)}</div>"""
 	return page(f"Connect {consent.client_name}", body, 400 if consent.error else 200)
 
 
@@ -206,8 +238,10 @@ def site_form(consent: Consent, cls: str, label: bool = False) -> str:
 	invalid = "aria-invalid='true' aria-describedby='site-error'" if error else ""
 	named = "<label for='site'>Site address</label>" if label else ""
 	labelled = "" if label else "aria-label='Site address'"
+	suffix = f"data-suffix='{escape(consent.site_suffix)}'" if consent.site_suffix else ""
+	shake = " shake" if error else ""
 	return f"""<form method='post' action='/authorize' class='{cls}'>{token_field(consent)}{named}
-<input id='site' name='site' value='{escape(consent.site)}' placeholder='yourcompany.frappe.cloud' autocomplete='url' autocapitalize='off' spellcheck='false' {labelled} {invalid}>
+<div class='field{shake}'><input id='site' name='site' value='{escape(consent.site)}' placeholder='yourcompany.frappe.cloud' autocomplete='url' autocapitalize='off' spellcheck='false' {labelled} {invalid} {suffix}><span class='ghost' aria-hidden='true'></span></div>
 {error}<button class='solid' name='action' value='allow'><span class='spin'></span><span class='label'>Continue</span></button></form>"""
 
 
