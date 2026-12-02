@@ -167,6 +167,7 @@ def render_consent(request: Request, claims: dict, token: str, error: str = "", 
 		privacy_url=settings.privacy_url,
 		error=error,
 		site=site,
+		site_suffix=f".{settings.site_domains[0]}" if len(settings.site_domains) == 1 else "",
 	)
 	return consent_page(consent)
 
