@@ -69,8 +69,8 @@ def site():
 	return FakeSite()
 
 
-def make_client(site, resolver=public):
-	settings = Settings(issuer=ISSUER, keys={"k1": b"k" * 32}, current_key="k1")
+def make_client(site, resolver=public, **overrides):
+	settings = Settings(issuer=ISSUER, keys={"k1": b"k" * 32}, current_key="k1", **overrides)
 	app = create_app(settings, http=httpx.AsyncClient(transport=httpx.MockTransport(site)), resolver=resolver)
 	return TestClient(app, base_url=ISSUER, follow_redirects=False)
 
@@ -155,6 +155,17 @@ def test_consent_page_names_the_app_and_cannot_be_framed(client):
 	assert "claude.ai" in page.text
 	assert page.headers["x-frame-options"] == "DENY"
 	assert "__Host-gw_consent" in page.headers["set-cookie"]
+
+
+def test_site_field_completes_the_only_site_domain(client):
+	page = client.get("/authorize", params=authorize_params(registered(client)))
+	assert "data-suffix='.frappe.cloud'" in page.text
+
+
+def test_site_field_has_no_completion_with_several_site_domains(site):
+	client = make_client(site, site_domains=("frappe.cloud", "example.com"))
+	page = client.get("/authorize", params=authorize_params(registered(client)))
+	assert "data-suffix='" not in page.text
 
 
 def test_a_client_only_named_claude_does_not_get_claudes_logo(client):
