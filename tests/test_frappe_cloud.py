@@ -43,10 +43,28 @@ def test_frappe_cloud_sign_in_carries_the_way_back(client):
 	response = to_frappe_cloud(client)
 	location = urlsplit(response.headers["location"])
 	sent = query(response)
-	assert f"{location.scheme}://{location.netloc}{location.path}" == f"{CENTRAL}/dashboard/login"
+	assert f"{location.scheme}://{location.netloc}{location.path}" == f"{CENTRAL}/dashboard/onboarding/site"
 	assert sent["product"] == "crm"
 	assert sent["utm_source"] == "claude"
 	assert sent["return_to"].startswith(f"{ISSUER}/connect/return?flow=")
+
+
+@pytest.mark.parametrize(
+	("name", "redirect", "source"),
+	[
+		("ChatGPT", "https://chatgpt.com/connector_platform_oauth_redirect", "chatgpt"),
+		("My connector", "https://chatgpt.com/connector_platform_oauth_redirect", "chatgpt"),
+		("Claude", "https://claude.ai/api/mcp/auth_callback", "claude"),
+		("Cursor", "http://127.0.0.1:8976/callback", "mcp"),
+	],
+)
+def test_utm_source_names_the_ai_app(client, name, redirect, source):
+	client_id = client.post("/register", json={"client_name": name, "redirect_uris": [redirect]}).json()[
+		"client_id"
+	]
+	page = client.get("/authorize", params=authorize_params(client_id, redirect_uri=redirect))
+	response = client.post("/authorize", data={"consent": consent_token(page), "action": "frappe_cloud"})
+	assert query(response)["utm_source"] == source
 
 
 def test_return_with_the_site_continues_to_its_sign_in(client):

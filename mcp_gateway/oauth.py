@@ -205,7 +205,7 @@ async def checked_site(request: Request, address: str) -> str:
 
 
 def to_frappe_cloud(request: Request, claims: dict) -> Response:
-	"""Frappe Cloud signs the person in, or starts a trial, then sends them to /connect/return with
+	"""Frappe Cloud's onboarding signs the person in and picks or creates their site, then sends them to /connect/return with
 	their site. The `flow` value must match the cookie, so nobody can send someone else's site."""
 	settings = request.app.state.settings
 	return_nonce = secrets.token_urlsafe(16)
@@ -213,17 +213,18 @@ def to_frappe_cloud(request: Request, claims: dict) -> Response:
 	query = {
 		"product": APPS[claims["app"]].central_product,
 		"return_to": f"{settings.issuer}/connect/return?{urlencode({'flow': return_nonce})}",
-		"utm_source": client_source(claims["client_name"]),
+		"utm_source": client_source(claims),
 	}
-	response = RedirectResponse(f"{settings.central_url}/dashboard/login?{urlencode(query)}", 303)
+	response = RedirectResponse(f"{settings.central_url}/dashboard/onboarding/site?{urlencode(query)}", 303)
 	set_cookie(request, response, "gw_flow", request.app.state.sealer.seal("flow", flow, FLOW_TTL), FLOW_TTL)
 	clear_cookie(request, response, "gw_consent")
 	return response
 
 
-def client_source(client_name: str) -> str:
-	name = client_name.lower()
-	return next((source for source in ("chatgpt", "claude") if source in name), "mcp")
+def client_source(claims: dict) -> str:
+	"""`claude` or `chatgpt` from the client's name or redirect host, else `mcp`."""
+	client = f"{claims['client_name']} {urlsplit(claims['redirect_uri']).hostname or ''}".lower()
+	return next((source for source in ("chatgpt", "claude") if source in client), "mcp")
 
 
 async def connect_return(request: Request) -> Response:
