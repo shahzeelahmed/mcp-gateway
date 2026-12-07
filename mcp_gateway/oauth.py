@@ -185,10 +185,10 @@ async def approve(request: Request) -> Response:
 
 
 async def checked_site(request: Request, address: str) -> str:
-	"""The gateway's own host is under the same domain, so it is refused by name."""
+	"""Any public host except the gateway's own."""
 	settings = request.app.state.settings
-	host = normalize_site(address, settings.site_domains)
-	if host == urlsplit(settings.issuer).hostname:
+	host = normalize_site(address)
+	if host in {urlsplit(origin).hostname for origin in (settings.issuer, *settings.app_origins.values())}:
 		raise InvalidSite
 	await ensure_public(host, request.app.state.resolver)
 	return host
