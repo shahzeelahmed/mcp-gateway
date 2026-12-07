@@ -39,7 +39,6 @@ On a Frappe site, set these in site config as `mcp_gateway_*` in lower case, suc
 | --- | --- | --- |
 | `GATEWAY_ISSUER` | Yes | Public origin, such as `https://mcp.bom.frappe.cloud`. https except on localhost. |
 | `GATEWAY_KEYS` | Yes | `kid:key,kid:key`, newest first. Each key is 32 random bytes, base64url. Keep the previous key while its tokens are alive. |
-| `GATEWAY_SITE_DOMAINS` | No | Domains a site Frappe Cloud returns may be under, comma separated. Default `frappe.cloud`. |
 | `GATEWAY_CIMD_HOSTS` | No | Hosts allowed to identify a client by metadata document URL. Default `chatgpt.com,claude.ai`. |
 | `GATEWAY_CENTRAL_URL` | Yes | Frappe Cloud dashboard origin, such as `https://dashboard.frappe.io`. "Continue with Frappe Cloud" opens `/dashboard/onboarding/site` to pick or create a site and returns to `/connect/return` with it. `utm_source` is `claude`, `chatgpt` or `mcp`. |
 | `GATEWAY_OPENAI_CHALLENGE` | No | Token served at `/.well-known/openai-apps-challenge` on any host without its own token |
