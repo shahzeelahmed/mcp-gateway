@@ -7,9 +7,10 @@ import httpx
 
 from mcp_gateway.tokens import InvalidToken, Sealer
 
-# Where a registered client may send users back to: ChatGPT, Claude, and loopback for Claude Code.
+# Where a registered client may send users back to: ChatGPT, OpenAI's app review, Claude, and loopback for Claude Code.
 ALLOWED_REDIRECTS = (
 	"https://chatgpt.com/connector_platform_oauth_redirect",
+	"https://platform.openai.com/apps-manage/oauth",
 	"https://claude.ai/api/mcp/auth_callback",
 )
 ALLOWED_REDIRECT_PREFIXES = ("https://chatgpt.com/connector/oauth/",)
