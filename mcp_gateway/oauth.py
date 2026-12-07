@@ -42,6 +42,7 @@ CODE_FIELDS = (
 )
 TOKEN_FIELDS = ("client_id", "scope", "resource", "app", "site")
 EXPIRED = "This page expired. Start again from your AI app."
+NOT_SET_UP = "Frappe Cloud sign in is not set up on this gateway yet."
 
 
 class OAuthError(Exception):
@@ -153,8 +154,10 @@ def show_consent(request: Request, client: Client, app: App, scope: str) -> Resp
 	return response
 
 
-def render_consent(request: Request, claims: dict, token: str, error: str = "", site: str = "") -> Response:
+def render_consent(request: Request, claims: dict, token: str) -> Response:
 	settings = request.app.state.settings
+	if not settings.central_url:
+		return error_page(NOT_SET_UP, 503, APPS[claims["app"]])
 	redirect_uri = claims["redirect_uri"]
 	consent = Consent(
 		app=APPS[claims["app"]],
@@ -162,12 +165,8 @@ def render_consent(request: Request, claims: dict, token: str, error: str = "", 
 		redirect_host=urlsplit(redirect_uri).hostname or redirect_uri,
 		token=token,
 		loopback=is_loopback(redirect_uri),
-		frappe_cloud=bool(settings.central_url),
 		terms_url=settings.terms_url,
 		privacy_url=settings.privacy_url,
-		error=error,
-		site=site,
-		site_suffix=f".{settings.site_domains[0]}" if len(settings.site_domains) == 1 else "",
 	)
 	return consent_page(consent)
 
@@ -180,18 +179,9 @@ async def approve(request: Request) -> Response:
 		return error_page(EXPIRED)
 	if not hmac.compare_digest(request.cookies.get(cookie_name(request, "gw_consent"), ""), claims["nonce"]):
 		return error_page(EXPIRED)
-	action = form.get("action")
-	if action == "frappe_cloud" and request.app.state.settings.central_url:
+	if form.get("action") == "frappe_cloud" and request.app.state.settings.central_url:
 		return to_frappe_cloud(request, claims)
-	if action != "allow":
-		return redirect_error(request, claims["redirect_uri"], "access_denied", claims["state"])
-	address = str(form.get("site", ""))[:200]
-	try:
-		host = await checked_site(request, address)
-	except InvalidSite:
-		error = f"Enter your site address, like yourcompany.{request.app.state.settings.site_domains[0]}"
-		return render_consent(request, claims, str(form["consent"]), error, address)
-	return start_site_sign_in(request, claims, host)
+	return redirect_error(request, claims["redirect_uri"], "access_denied", claims["state"])
 
 
 async def checked_site(request: Request, address: str) -> str:
