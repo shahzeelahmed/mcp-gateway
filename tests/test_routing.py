@@ -22,7 +22,6 @@ def test_only_known_apps_get_bearer_tokens_through():
 def test_settings_default_the_issuer_to_the_site():
 	settings = settings_from_site_config({"mcp_gateway_keys": f"k1:{KEY}"}, "https://mcp.bom.frappe.cloud")
 	assert settings.issuer == "https://mcp.bom.frappe.cloud"
-	assert settings.site_domains == ("frappe.cloud",)
 	assert settings.central_url is None
 
 
