@@ -6,6 +6,7 @@ app_email = "developers@frappe.io"
 app_license = "agpl-3.0"
 
 after_install = "mcp_gateway.frappe_bridge.after_install"
+after_migrate = "mcp_gateway.frappe_bridge.after_install"
 
 page_renderer = ["mcp_gateway.frappe_bridge.GatewayPage"]
 
