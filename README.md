@@ -33,7 +33,7 @@ scripts/dev.sh
 
 ## Settings
 
-On a Frappe site, set these in site config as `mcp_gateway_*` in lower case, such as `mcp_gateway_keys`. The issuer defaults to the site's URL.
+On a Frappe site, set these in site config as `mcp_gateway_*` in lower case, such as `mcp_gateway_keys`. The issuer defaults to `host_name`, else the site name over https. Changes apply on the next request, with no restart.
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
