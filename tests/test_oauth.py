@@ -8,7 +8,7 @@ from starlette.testclient import TestClient
 from mcp_gateway.app import create_app
 from mcp_gateway.config import Settings
 from mcp_gateway.oauth import pkce_challenge
-from mcp_gateway.sites import AUTHORIZE_PATH, REVOKE_PATH, TOKEN_PATH
+from mcp_gateway.sites import AUTHORIZE_PATH, REVOKE_PATH, TOKEN_PATH, normalize_site
 
 ISSUER = "https://mcp.bom.frappe.cloud"
 CENTRAL = "https://cloud.example.com"
@@ -192,17 +192,32 @@ def test_cancel_goes_back_with_access_denied(client):
 @pytest.mark.parametrize(
 	"address",
 	[
-		"evil.example.com",
-		"frappe.cloud",
+		"localhost",
 		"acme.frappe.cloud:8443",
 		"acme.frappe.cloud/x",
+		"user@acme.frappe.cloud",
 		"mcp.bom.frappe.cloud",
 	],
 )
-def test_only_frappe_cloud_site_addresses(client, address):
+def test_only_site_addresses(client, address):
 	response = approve(client, site_address=address)
 	assert response.status_code == 400
 	assert "returned a site this connection" in response.text
+
+
+@pytest.mark.parametrize("address", ["crm.frappe.io", "https://crm.acme.com/"])
+def test_sites_on_their_own_domain(client, address):
+	location = urlsplit(approve(client, site_address=address).headers["location"])
+	assert (location.hostname, location.path) == (normalize_site(address), AUTHORIZE_PATH)
+
+
+def test_the_gateway_app_hosts_are_refused(site):
+	client = make_client(site, app_origins={"crm": "https://crm.mcp.frappe.cloud"})
+	params = authorize_params(registered(client), resource="https://crm.mcp.frappe.cloud/crm/mcp")
+	page = client.get("/authorize", params=params)
+	response = client.post("/authorize", data={"consent": consent_token(page), "action": "frappe_cloud"})
+	return_to = query(response)["return_to"]
+	assert client.get(f"{return_to}&site=crm.mcp.frappe.cloud").status_code == 400
 
 
 def test_site_on_a_private_network_is_refused(site):
