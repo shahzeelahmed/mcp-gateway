@@ -133,6 +133,13 @@ def exchange(client, client_id, code, verifier=VERIFIER):
 	return client.post("/token", data=form)
 
 
+def test_openai_app_review_can_register(client):
+	response = client.post(
+		"/register", json={"redirect_uris": ["https://platform.openai.com/apps-manage/oauth"]}
+	)
+	assert response.status_code == 201
+
+
 def test_registration_refuses_other_return_addresses(client):
 	response = client.post("/register", json={"redirect_uris": ["https://evil.example.com/callback"]})
 	assert response.status_code == 400
