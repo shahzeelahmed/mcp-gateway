@@ -3,7 +3,7 @@
   "mcpServers": {
     "frappe-crm": {
       "type": "streamable-http",
-      "url": "https://crm-mcp.bom.frappe.cloud/crm/mcp"
+      "url": "https://crm-mcp.bom.frappe.cloud/mcp"
     }
   }
 }
