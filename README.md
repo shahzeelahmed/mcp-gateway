@@ -39,9 +39,8 @@ On a Frappe site, set these in site config as `mcp_gateway_*` in lower case, suc
 | --- | --- | --- |
 | `GATEWAY_ISSUER` | Yes | Public origin, such as `https://mcp.bom.frappe.cloud`. https except on localhost. |
 | `GATEWAY_KEYS` | Yes | `kid:key,kid:key`, newest first. Each key is 32 random bytes, base64url. Keep the previous key while its tokens are alive. |
-| `GATEWAY_SITE_DOMAINS` | No | Domains a site address may be under, comma separated. Default `frappe.cloud`. |
 | `GATEWAY_CIMD_HOSTS` | No | Hosts allowed to identify a client by metadata document URL. Default `chatgpt.com,claude.ai`. |
-| `GATEWAY_CENTRAL_URL` | No | Frappe Cloud dashboard origin, such as `https://dashboard.frappe.io`. Shows "Continue with Frappe Cloud", which opens `/dashboard/onboarding/site` to pick or create a site and returns to `/connect/return` with it. `utm_source` is `claude`, `chatgpt` or `mcp`. |
+| `GATEWAY_CENTRAL_URL` | Yes | Frappe Cloud dashboard origin, such as `https://dashboard.frappe.io`. "Continue with Frappe Cloud" opens `/dashboard/onboarding/site` to pick or create a site and returns to `/connect/return` with it. `utm_source` is `claude`, `chatgpt` or `mcp`. |
 | `GATEWAY_OPENAI_CHALLENGE` | No | Token served at `/.well-known/openai-apps-challenge` on any host without its own token |
 | `GATEWAY_APP_ORIGINS` | No | `crm=https://crm.mcp.example.com,...`: an app's own host. Its MCP endpoint and resource metadata move there; sign in stays on the issuer. |
 | `GATEWAY_OPENAI_CHALLENGES` | No | `crm=<token>,...`: the OpenAI verification token each app's host serves |
@@ -61,7 +60,7 @@ The plugin's MCP URL is then `https://crm.mcp.bom.frappe.cloud/crm/mcp`. Connect
 ## Sign in
 
 1. ChatGPT or Claude registers (stateless) or sends a metadata document URL, then opens `/authorize`.
-2. The person allows the app and types their site address.
+2. The person clicks Continue with Frappe Cloud, signs in there and picks their site, and comes back to `/connect/return`.
 3. The gateway sends them to the site's own OAuth with the site's `mcp-gateway` client and its own PKCE pair, keeping the request in an encrypted cookie.
 4. `/site/callback` checks the state against the cookie and hands the AI app a sealed code.
 5. `/token` checks the AI app's PKCE verifier, swaps the site code at the site, and returns the site's tokens locked inside the gateway's own.

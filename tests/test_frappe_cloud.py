@@ -30,13 +30,15 @@ def to_frappe_cloud(client):
 	return client.post("/authorize", data={"consent": consent_token(page), "action": "frappe_cloud"})
 
 
-def test_button_shows_only_when_frappe_cloud_is_set_up(client):
-	params = authorize_params(registered(client))
-	assert "value='frappe_cloud'" in client.get("/authorize", params=params).text
+def test_frappe_cloud_is_the_only_way_to_sign_in(client):
+	page = client.get("/authorize", params=authorize_params(registered(client)))
+	assert "value='frappe_cloud'" in page.text
+	assert "name='site'" not in page.text
+
+
+def test_consent_needs_frappe_cloud_set_up():
 	other = make_client(central_url=None)
-	assert (
-		"value='frappe_cloud'" not in other.get("/authorize", params=authorize_params(registered(other))).text
-	)
+	assert other.get("/authorize", params=authorize_params(registered(other))).status_code == 503
 
 
 def test_frappe_cloud_sign_in_carries_the_way_back(client):
@@ -84,15 +86,6 @@ def test_return_from_another_browser_is_refused(client):
 	assert make_client().get(f"{return_to}&site={SITE}").status_code == 400
 
 
-def test_return_with_a_site_outside_frappe_cloud_is_refused(client):
+def test_return_with_a_bad_site_is_refused(client):
 	return_to = query(to_frappe_cloud(client))["return_to"]
-	assert client.get(f"{return_to}&site=evil.example.com").status_code == 400
-
-
-def test_site_address_is_behind_a_link_until_it_needs_fixing(client):
-	page = client.get("/authorize", params=authorize_params(registered(client)))
-	assert "<details>" in page.text
-	refused = client.post(
-		"/authorize", data={"consent": consent_token(page), "site": "example.com", "action": "allow"}
-	)
-	assert "<details open>" in refused.text
+	assert client.get(f"{return_to}&site=localhost").status_code == 400

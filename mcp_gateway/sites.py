@@ -18,14 +18,14 @@ class InvalidSite(Exception):
 	pass
 
 
-def normalize_site(value: str, domains: tuple[str, ...]) -> str:
-	"""A bare host under one of the allowed domains, from what a person typed."""
+def normalize_site(value: str) -> str:
+	"""A bare host, from the address a site sent back."""
 	value = value.strip().lower().removeprefix("https://").rstrip("/")
 	parts = urlsplit(f"https://{value}")
 	host = parts.hostname or ""
 	if parts.username or parts.password or parts.port or parts.path or parts.query or parts.fragment:
 		raise InvalidSite
-	if not HOST_PATTERN.fullmatch(host) or not host.endswith(tuple(f".{domain}" for domain in domains)):
+	if not HOST_PATTERN.fullmatch(host):
 		raise InvalidSite
 	return host
 
