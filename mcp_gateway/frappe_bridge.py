@@ -9,7 +9,7 @@ from werkzeug.wrappers import Response
 
 from mcp_gateway.routing import OAUTH_OVERRIDES, is_app_path, is_gateway_path, settings_from_site_config
 
-SERVICE_USER = "mcp-gateway@service.invalid"
+SERVICE_USER = "mcp-gateway@service.example"
 OPENAI_CHALLENGE_PATH = "/.well-known/openai-apps-challenge"
 _apps: dict[str, ASGIMiddleware] = {}
 
