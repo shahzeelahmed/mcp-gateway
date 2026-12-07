@@ -1,5 +1,5 @@
 import re
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 import pytest
@@ -11,6 +11,7 @@ from mcp_gateway.oauth import pkce_challenge
 from mcp_gateway.sites import AUTHORIZE_PATH, REVOKE_PATH, TOKEN_PATH
 
 ISSUER = "https://mcp.bom.frappe.cloud"
+CENTRAL = "https://cloud.example.com"
 RESOURCE = f"{ISSUER}/crm/mcp"
 SITE = "acme.frappe.cloud"
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
@@ -70,6 +71,7 @@ def site():
 
 
 def make_client(site, resolver=public, **overrides):
+	overrides = {"central_url": CENTRAL} | overrides
 	settings = Settings(issuer=ISSUER, keys={"k1": b"k" * 32}, current_key="k1", **overrides)
 	app = create_app(settings, http=httpx.AsyncClient(transport=httpx.MockTransport(site)), resolver=resolver)
 	return TestClient(app, base_url=ISSUER, follow_redirects=False)
@@ -108,11 +110,13 @@ def query(response) -> dict:
 	return {key: values[0] for key, values in parse_qs(urlsplit(response.headers["location"]).query).items()}
 
 
-def approve(client, site_address=SITE, action="allow", client_id=None):
+def approve(client, site_address=SITE, action="frappe_cloud", client_id=None):
+	"""Allow on the consent page, then come back from Frappe Cloud with the site."""
 	page = client.get("/authorize", params=authorize_params(client_id or registered(client)))
-	return client.post(
-		"/authorize", data={"consent": consent_token(page), "site": site_address, "action": action}
-	)
+	response = client.post("/authorize", data={"consent": consent_token(page), "action": action})
+	if action != "frappe_cloud":
+		return response
+	return client.get(f"{query(response)['return_to']}&{urlencode({'site': site_address})}")
 
 
 def sign_in(client) -> tuple[str, str]:
@@ -157,17 +161,6 @@ def test_consent_page_names_the_app_and_cannot_be_framed(client):
 	assert "__Host-gw_consent" in page.headers["set-cookie"]
 
 
-def test_site_field_completes_the_only_site_domain(client):
-	page = client.get("/authorize", params=authorize_params(registered(client)))
-	assert "data-suffix='.frappe.cloud'" in page.text
-
-
-def test_site_field_has_no_completion_with_several_site_domains(site):
-	client = make_client(site, site_domains=("frappe.cloud", "example.com"))
-	page = client.get("/authorize", params=authorize_params(registered(client)))
-	assert "data-suffix='" not in page.text
-
-
 def test_a_client_only_named_claude_does_not_get_claudes_logo(client):
 	loopback = "http://127.0.0.1:33418/callback"
 	client_id = client.post("/register", json={"client_name": "Claude", "redirect_uris": [loopback]}).json()[
@@ -182,7 +175,7 @@ def test_a_client_only_named_claude_does_not_get_claudes_logo(client):
 def test_consent_from_another_browser_is_refused(client, site):
 	page = client.get("/authorize", params=authorize_params(registered(client)))
 	response = make_client(site).post(
-		"/authorize", data={"consent": consent_token(page), "site": SITE, "action": "allow"}
+		"/authorize", data={"consent": consent_token(page), "action": "frappe_cloud"}
 	)
 	assert response.status_code == 400
 	assert "location" not in response.headers
@@ -206,22 +199,17 @@ def test_cancel_goes_back_with_access_denied(client):
 		"mcp.bom.frappe.cloud",
 	],
 )
-def test_only_allowed_site_addresses(client, address):
+def test_only_frappe_cloud_site_addresses(client, address):
 	response = approve(client, site_address=address)
 	assert response.status_code == 400
-	assert "Enter your site address" in response.text
-
-
-def test_a_refused_address_stays_in_the_field(client):
-	response = approve(client, site_address="example.com")
-	assert "value='example.com'" in response.text
+	assert "returned a site this connection" in response.text
 
 
 def test_site_on_a_private_network_is_refused(site):
 	assert approve(make_client(site, resolver=private)).status_code == 400
 
 
-def test_allow_sends_the_person_to_their_site(client):
+def test_frappe_cloud_site_goes_to_its_sign_in(client):
 	response = approve(client, site_address="https://Acme.frappe.cloud/")
 	location = urlsplit(response.headers["location"])
 	assert (location.scheme, location.hostname, location.path) == ("https", SITE, AUTHORIZE_PATH)
