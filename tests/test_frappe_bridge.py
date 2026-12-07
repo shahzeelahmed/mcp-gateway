@@ -27,7 +27,9 @@ def bridge():
 	return module
 
 
-@pytest.mark.parametrize("path", ["/crm/mcp", "/crm/oauth-protected-resource"])
+@pytest.mark.parametrize(
+	"path", ["/crm/mcp", "/crm/oauth-protected-resource", "/mcp", "/oauth-protected-resource"]
+)
 def test_renderer_preserves_gateway_path_after_crm_spa_resolution(bridge, monkeypatch, path):
 	bridge.frappe.request = SimpleNamespace(path=path)
 	monkeypatch.setattr(bridge, "forward", lambda forwarded: forwarded)
