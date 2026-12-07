@@ -28,7 +28,7 @@ Before each review, check that no lead with the email `jane@globex.test` exists.
 ### Building the package
 
 ```bash
-cd plugins/crm && zip -qrX ../frappe-crm-chatgpt.zip plugin.json mcp.json assets
+cd plugins/crm && zip -qrX ../frappe-crm-chatgpt.zip plugin.json mcp.json assets skills
 ```
 
-Only `plugin.json`, `mcp.json` and `assets/` go into the ZIP. This file and `fixtures/` stay out.
+Only `plugin.json`, `mcp.json`, `assets/` and `skills/` go into the ZIP. This file and `fixtures/` stay out.
