@@ -1,9 +1,9 @@
 import io
+import json
 from urllib.parse import urlencode
 
 import frappe
 from a2wsgi import ASGIMiddleware
-from frappe.utils import get_url
 from werkzeug.exceptions import HTTPException
 from werkzeug.wrappers import Response
 
@@ -11,17 +11,30 @@ from mcp_gateway.routing import OAUTH_OVERRIDES, is_app_path, is_gateway_path, s
 
 SERVICE_USER = "mcp-gateway@service.example"
 OPENAI_CHALLENGE_PATH = "/.well-known/openai-apps-challenge"
-_apps: dict[str, ASGIMiddleware] = {}
+_apps: dict[str, tuple[str, ASGIMiddleware]] = {}
 
 
 def gateway() -> ASGIMiddleware:
-	"""The gateway app for this site, built once per process."""
-	site = frappe.local.site
-	if site not in _apps:
+	"""The gateway app for this site, rebuilt when its `mcp_gateway_*` config changes."""
+	site, config = frappe.local.site, gateway_config()
+	cached = _apps.get(site)
+	if not cached or cached[0] != config:
 		from mcp_gateway.app import create_app
 
-		_apps[site] = ASGIMiddleware(create_app(settings_from_site_config(frappe.conf, get_url())))
-	return _apps[site]
+		app = ASGIMiddleware(create_app(settings_from_site_config(frappe.conf, site_url())))
+		cached = _apps[site] = (config, app)
+	return cached[1]
+
+
+def gateway_config() -> str:
+	return json.dumps(
+		{k: v for k, v in frappe.conf.items() if k.startswith("mcp_gateway_")}, sort_keys=True, default=str
+	)
+
+
+def site_url() -> str:
+	"""`host_name`, else https on the site's name. Never the request's host, which may carry an internal port."""
+	return (frappe.conf.get("host_name") or f"https://{frappe.local.site}").rstrip("/")
 
 
 def forward(path: str) -> Response:
