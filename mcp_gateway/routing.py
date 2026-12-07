@@ -35,7 +35,6 @@ def settings_from_site_config(conf: Mapping, site_url: str) -> Settings:
 		"GATEWAY_OPENAI_CHALLENGE": conf.get("mcp_gateway_openai_challenge") or "",
 		"GATEWAY_OPENAI_CHALLENGES": pairs(conf.get("mcp_gateway_openai_challenges")),
 		"GATEWAY_APP_ORIGINS": pairs(conf.get("mcp_gateway_app_origins")),
-		"GATEWAY_SITE_DOMAINS": conf.get("mcp_gateway_site_domains") or "frappe.cloud",
 		"GATEWAY_DOCS_URL": conf.get("mcp_gateway_docs_url") or "",
 		"GATEWAY_PRIVACY_URL": conf.get("mcp_gateway_privacy_url") or "",
 		"GATEWAY_TERMS_URL": conf.get("mcp_gateway_terms_url") or "",
