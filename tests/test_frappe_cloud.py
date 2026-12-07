@@ -86,6 +86,6 @@ def test_return_from_another_browser_is_refused(client):
 	assert make_client().get(f"{return_to}&site={SITE}").status_code == 400
 
 
-def test_return_with_a_site_outside_frappe_cloud_is_refused(client):
+def test_return_with_a_bad_site_is_refused(client):
 	return_to = query(to_frappe_cloud(client))["return_to"]
-	assert client.get(f"{return_to}&site=evil.example.com").status_code == 400
+	assert client.get(f"{return_to}&site=localhost").status_code == 400
