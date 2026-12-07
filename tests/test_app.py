@@ -105,16 +105,22 @@ def test_each_app_host_answers_with_its_own_openai_token():
 	assert TestClient(app, base_url=ISSUER).get("/.well-known/openai-apps-challenge").text == "shared"
 
 
-def test_an_app_on_its_own_host_is_its_own_resource():
+def test_an_app_on_its_own_host_is_its_own_resource_at_the_root():
 	app = per_app_hosts()
 	crm = TestClient(app, base_url="https://crm.mcp.example.com")
-	metadata = crm.get("/crm/oauth-protected-resource").json()
-	assert metadata["resource"] == "https://crm.mcp.example.com/crm/mcp"
+	metadata = crm.get("/oauth-protected-resource").json()
+	assert metadata["resource"] == "https://crm.mcp.example.com/mcp"
 	assert metadata["authorization_servers"] == [ISSUER]
 	assert (
-		crm.post("/crm/mcp", json={}, headers={"Authorization": f"Bearer {access_token(app)}"}).status_code
-		== 401
+		crm.post("/mcp", json={}, headers={"Authorization": f"Bearer {access_token(app)}"}).status_code == 401
 	)
-	token = access_token(app, audience="https://crm.mcp.example.com/crm/mcp")
+	challenge = crm.post("/mcp", json={}).headers["www-authenticate"]
+	assert 'resource_metadata="https://crm.mcp.example.com/oauth-protected-resource"' in challenge
+	token = access_token(app, audience="https://crm.mcp.example.com/mcp")
 	ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
-	assert crm.post("/crm/mcp", json=ping, headers={"Authorization": f"Bearer {token}"}).status_code == 200
+	for path in ("/mcp", "/crm/mcp"):
+		assert crm.post(path, json=ping, headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+
+def test_the_root_mcp_path_needs_an_app_host():
+	assert TestClient(per_app_hosts(), base_url=ISSUER).post("/mcp", json={}).status_code == 404
