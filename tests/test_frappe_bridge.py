@@ -19,7 +19,6 @@ def bridge():
 	module = importlib.util.module_from_spec(spec)
 	modules = {
 		"frappe": frappe,
-		"frappe.utils": SimpleNamespace(get_url=lambda: ""),
 		"werkzeug.wrappers": SimpleNamespace(Response=object),
 		"werkzeug.exceptions": SimpleNamespace(HTTPException=Answered),
 	}
@@ -62,3 +61,38 @@ def test_openai_challenge_is_answered_before_frappe_handles_well_known(bridge, m
 def test_other_requests_pass_the_challenge_hook(bridge, method, path):
 	bridge.frappe.request = SimpleNamespace(method=method, path=path)
 	assert bridge.serve_openai_challenge() is None
+
+
+KEY = "k1:" + "a" * 43
+
+
+@pytest.fixture
+def built(bridge, monkeypatch):
+	"""The settings each gateway build was made with."""
+	settings = []
+	monkeypatch.setattr("mcp_gateway.app.create_app", lambda value: settings.append(value) or value)
+	monkeypatch.setattr(bridge, "ASGIMiddleware", lambda app: SimpleNamespace(app=app))
+	bridge._apps.clear()
+	bridge.frappe.local = SimpleNamespace(site="mcp.bom.frappe.cloud")
+	bridge.frappe.conf = {"mcp_gateway_keys": KEY}
+	return settings
+
+
+def test_issuer_is_the_site_not_the_request(bridge, built):
+	bridge.gateway()
+	assert built[-1].issuer == "https://mcp.bom.frappe.cloud"
+
+
+def test_host_name_sets_the_issuer(bridge, built):
+	bridge.frappe.conf["host_name"] = "http://localhost:8765/"
+	bridge.gateway()
+	assert built[-1].issuer == "http://localhost:8765"
+
+
+def test_gateway_is_rebuilt_only_when_its_config_changes(bridge, built):
+	first = bridge.gateway()
+	bridge.frappe.conf["maintenance_mode"] = 0
+	assert bridge.gateway() is first
+	bridge.frappe.conf["mcp_gateway_central_url"] = "https://dashboard.frappe.io"
+	assert bridge.gateway() is not first
+	assert built[-1].central_url == "https://dashboard.frappe.io"
