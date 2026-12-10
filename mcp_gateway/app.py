@@ -56,6 +56,8 @@ def routes() -> list[Route]:
 		Route("/token", token, methods=["POST"]),
 		Route("/revoke", revoke, methods=["POST"]),
 		Route("/{app}/mcp", mcp, methods=["GET", "HEAD", "POST"]),
+		Route("/oauth-protected-resource", protected_resource),
+		Route("/mcp", mcp, methods=["GET", "HEAD", "POST"]),
 	]
 
 
@@ -127,6 +129,20 @@ def jsonrpc_error(request_id, code: int, message: str, status: int = 200) -> Res
 
 
 def get_app(request: Request) -> App:
-	if app := APPS.get(request.path_params["app"]):
+	"""The app named in the path, or at the root, the app whose own host this is."""
+	if "app" in request.path_params:
+		app = APPS.get(request.path_params["app"])
+	else:
+		settings = request.app.state.settings
+		app = next(
+			(
+				app
+				for app in APPS.values()
+				if settings.app_origins.get(app.slug)
+				and urlsplit(app_origin(settings, app)).hostname == request.url.hostname
+			),
+			None,
+		)
+	if app:
 		return app
 	raise HTTPException(404)

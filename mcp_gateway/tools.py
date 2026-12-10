@@ -16,6 +16,10 @@ class Tool:
 	read_only: bool
 	destructive: bool
 	to_site: Callable[[dict], tuple[str, dict]]
+	# Shapes the site's result, given the gateway's claims: for tools whose answer is not the site's own.
+	from_site: Callable[[dict, dict], dict] | None = None
+	output_schema: dict | None = None
+	profile: bool = False
 
 	def input_schema(self) -> dict:
 		return {
@@ -26,12 +30,12 @@ class Tool:
 		}
 
 	def definition(self, scope: str) -> dict:
-		return {
+		definition = {
 			"name": self.name,
 			"title": self.title,
 			"description": self.description,
 			"inputSchema": self.input_schema(),
-			"outputSchema": {"type": "object"},
+			"outputSchema": self.output_schema or {"type": "object"},
 			"annotations": {
 				"title": self.title,
 				"readOnlyHint": self.read_only,
@@ -40,15 +44,59 @@ class Tool:
 			},
 			"securitySchemes": [{"type": "oauth2", "scopes": [scope]}],
 		}
+		if self.profile:
+			definition["_meta"] = {"openai/profile": True}
+		return definition
 
 
 def method(path: str) -> Callable[[dict], dict]:
 	return lambda args: {"method": path, "args": args}
 
 
+PROFILE_SCHEMA = {
+	"type": "object",
+	"properties": {
+		"id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+		"email": {"type": "string"},
+		"nickname": {"type": "string"},
+	},
+	"required": ["id"],
+	"additionalProperties": False,
+}
+
+
+def profile(result: dict, claims: dict) -> dict:
+	"""One stable ID per site and user, so ChatGPT can tell two connected sites apart."""
+	user, site = result.get("result"), claims["site"]
+	if not isinstance(user, str) or not user or user == "Guest":
+		raise ValueError("The site did not say who is signed in.")
+	return {"id": f"{site}:{user}", "email": user, "nickname": f"{user} on {site}"}
+
+
+PROFILE = Tool(
+	name="get_profile",
+	title="Get connected account",
+	description=(
+		"Use this to find out which user and site this connection acts as. Takes no arguments. "
+		"Returns the signed-in user's email and the site's address."
+	),
+	properties={},
+	required=(),
+	read_only=True,
+	destructive=False,
+	to_site=lambda args: ("call_method", method("frappe.auth.get_logged_user")({})),
+	from_site=profile,
+	output_schema=PROFILE_SCHEMA,
+	profile=True,
+)
+
+
 FILTERS = {
 	"type": ["object", "array"],
-	"description": 'Filters as in Frappe REST API v2, such as {"status": "Open"} or [["annual_revenue", ">", 1000]].',
+	"description": (
+		'Filters as in Frappe REST API v2: {"field": value}, {"field": ["in", [a, b]]} or [["field", ">", value]]. '
+		"Status and other link values are the site's own records, so read them with list_records before filtering on them."
+	),
 }
 DATA = {
 	"type": "object",
@@ -69,7 +117,11 @@ def record_tools(noun: str, doctypes: list[str], example: str) -> tuple[tuple[To
 		Tool(
 			name="list_records",
 			title=f"List {noun} records",
-			description=f"List {noun} records of one type, with optional filters, fields, sort order and paging.",
+			description=(
+				f"Use this to find {noun} records of one type, with filters, chosen fields, sort order and paging. "
+				f"Returns 20 rows unless you pass limit (at most {LIST_LIMIT}); page with start. "
+				"Do not use it to count records: use count_records."
+			),
 			properties={
 				"doctype": doctype,
 				"filters": FILTERS,
@@ -86,7 +138,7 @@ def record_tools(noun: str, doctypes: list[str], example: str) -> tuple[tuple[To
 		Tool(
 			name="get_record",
 			title=f"Get a {noun} record",
-			description=f"Get one {noun} record by its name.",
+			description=f"Use this to read one {noun} record with all its fields, when you know its name (ID). Find the name with list_records.",
 			properties={"doctype": doctype, "name": name},
 			required=("doctype", "name"),
 			read_only=True,
@@ -96,7 +148,7 @@ def record_tools(noun: str, doctypes: list[str], example: str) -> tuple[tuple[To
 		Tool(
 			name="count_records",
 			title=f"Count {noun} records",
-			description=f"Count {noun} records of one type, with optional filters.",
+			description=f"Use this to answer how many {noun} records of one type match, with optional filters. Returns a number.",
 			properties={"doctype": doctype, "filters": FILTERS},
 			required=("doctype",),
 			read_only=True,
@@ -106,7 +158,10 @@ def record_tools(noun: str, doctypes: list[str], example: str) -> tuple[tuple[To
 		Tool(
 			name="get_record_fields",
 			title="Get record fields",
-			description=f"The fields of a {noun} record type, with their types and options. Use before creating or updating.",
+			description=(
+				f"Use this before creating or updating a {noun} record type you have not used in this conversation: "
+				"returns its fields, their types, options and which are required. Fields differ between sites."
+			),
 			properties={"doctype": doctype},
 			required=("doctype",),
 			read_only=True,
@@ -118,7 +173,10 @@ def record_tools(noun: str, doctypes: list[str], example: str) -> tuple[tuple[To
 		Tool(
 			name="create_record",
 			title=f"Create a {noun} record",
-			description=f"Create a {noun} record. Search first so you don't make a duplicate.",
+			description=(
+				f"Use this to create one {noun} record. Search with list_records first so you don't make a duplicate: "
+				"calling it again creates another record. Saved as a draft; it can't submit documents."
+			),
 			properties={"doctype": doctype, "data": DATA},
 			required=("doctype", "data"),
 			read_only=False,
@@ -128,7 +186,10 @@ def record_tools(noun: str, doctypes: list[str], example: str) -> tuple[tuple[To
 		Tool(
 			name="update_record",
 			title=f"Update a {noun} record",
-			description=f"Change field values of a {noun} record. Ask the user first: old values may not be kept.",
+			description=(
+				f"Use this to change field values of one {noun} record, after the user agrees to the change. "
+				"It overwrites the fields you pass and keeps no copy of the old values. It can't delete records."
+			),
 			properties={"doctype": doctype, "name": name, "data": DATA},
 			required=("doctype", "name", "data"),
 			read_only=False,
@@ -176,11 +237,15 @@ CRM_INSTRUCTIONS = (
 CRM_READS, CRM_WRITES = record_tools("CRM", CRM_DOCTYPES, "CRM-LEAD-2026-00001")
 
 CRM_TOOLS = (
+	PROFILE,
 	*CRM_READS,
 	Tool(
 		name="get_activities",
 		title="Get record activity",
-		description="The timeline of a lead or deal: field changes, emails, comments, calls, notes, tasks and files.",
+		description=(
+			"Use this to see what happened on a lead or deal: its timeline of field changes, emails, comments, "
+			"calls, notes, tasks and files. Read only."
+		),
 		properties={"name": NAME},
 		required=("name",),
 		read_only=True,
@@ -191,7 +256,10 @@ CRM_TOOLS = (
 	Tool(
 		name="add_comment",
 		title="Add a comment",
-		description="Add a comment to a lead or deal.",
+		description=(
+			"Use this to add a short comment to a lead's or deal's timeline. Calling it again adds another comment. "
+			"For something the user will want to find later, create an FCRM Note instead."
+		),
 		properties={
 			"doctype": {"type": "string", "enum": ["CRM Lead", "CRM Deal"]},
 			"name": NAME,
@@ -214,7 +282,10 @@ CRM_TOOLS = (
 	Tool(
 		name="convert_lead_to_deal",
 		title="Convert lead to deal",
-		description="Convert a lead into a deal. A lead that was already converted returns its existing deal.",
+		description=(
+			"Use this when the user wants to turn a lead into a deal. It creates the deal, and the contact and "
+			"organization if they don't exist. A lead that was already converted returns its existing deal."
+		),
 		properties={"lead": NAME},
 		required=("lead",),
 		read_only=False,
@@ -229,8 +300,8 @@ CRM_TOOLS = (
 	Tool(
 		name="add_deal_contact",
 		title="Add contact to deal",
-		description="Link an existing contact to a deal.",
-		properties={"deal": NAME, "contact": NAME},
+		description="Use this to link an existing contact to a deal. Find the contact with list_records on Contact first.",
+		properties={"deal": name_field("CRM-DEAL-2026-00001"), "contact": name_field("Priya Shah")},
 		required=("deal", "contact"),
 		read_only=False,
 		destructive=False,
@@ -262,6 +333,7 @@ HELPDESK_INSTRUCTIONS = (
 HELPDESK_READS, HELPDESK_WRITES = record_tools("helpdesk", HELPDESK_DOCTYPES, "1024")
 
 HELPDESK_TOOLS = (
+	PROFILE,
 	*HELPDESK_READS,
 	Tool(
 		name="get_ticket_conversation",
@@ -358,6 +430,7 @@ LMS_INSTRUCTIONS = (
 LMS_READS, LMS_WRITES = record_tools("course", LMS_DOCTYPES, "introduction-to-python")
 
 LMS_TOOLS = (
+	PROFILE,
 	*LMS_READS,
 	Tool(
 		name="get_course_outline",
@@ -448,6 +521,7 @@ ERPNEXT_INSTRUCTIONS = (
 ERPNEXT_READS, ERPNEXT_WRITES = record_tools("ERPNext", ERPNEXT_DOCTYPES, "SAL-ORD-2026-00001")
 
 ERPNEXT_TOOLS = (
+	PROFILE,
 	*ERPNEXT_READS,
 	Tool(
 		name="get_stock_balance",
@@ -491,6 +565,7 @@ BUILDER_INSTRUCTIONS = (
 BUILDER_READS, BUILDER_WRITES = record_tools("Builder", BUILDER_DOCTYPES, "page-5c4a2b1d")
 
 BUILDER_TOOLS = (
+	PROFILE,
 	*BUILDER_READS,
 	*BUILDER_WRITES,
 	Tool(

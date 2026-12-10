@@ -160,7 +160,13 @@ async def call_tool(request: Request, app: App, claims: dict, params: dict) -> d
 	if problems := argument_problems(tool, arguments):
 		return error_result(f"Invalid tool arguments: {problems}")
 	site_tool, site_arguments = tool.to_site(arguments)
-	return await forward(request, claims, site_tool, site_arguments)
+	result = await forward(request, claims, site_tool, site_arguments)
+	if not tool.from_site or result["isError"]:
+		return result
+	try:
+		return success_result(tool.from_site(result["structuredContent"], claims))
+	except ValueError as error:
+		return error_result(str(error))
 
 
 def argument_problems(tool: Tool, arguments) -> str:

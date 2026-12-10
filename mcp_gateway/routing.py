@@ -21,9 +21,10 @@ def is_gateway_path(path: str) -> bool:
 
 
 def is_app_path(path: str) -> bool:
-	"""`<app>/mcp` or `<app>/oauth-protected-resource` for a known app."""
-	slug, _, rest = path.strip("/").partition("/")
-	return slug in APPS and rest in APP_PATHS
+	"""`<app>/mcp` or `<app>/oauth-protected-resource` for a known app, or either at the root of an app's own host."""
+	path = path.strip("/")
+	slug, _, rest = path.partition("/")
+	return path in APP_PATHS or (slug in APPS and rest in APP_PATHS)
 
 
 def settings_from_site_config(conf: Mapping, site_url: str) -> Settings:

@@ -7,13 +7,18 @@ def app_origin(settings: Settings, app: App) -> str:
 	return settings.app_origins.get(app.slug, settings.issuer)
 
 
+def app_prefix(settings: Settings, app: App) -> str:
+	"""An app on its own host serves at the root, as `/mcp`. On the shared issuer it serves under `/<slug>`."""
+	return "" if app.slug in settings.app_origins else f"/{app.slug}"
+
+
 def resource_url(settings: Settings, app: App) -> str:
-	return f"{app_origin(settings, app)}/{app.slug}/mcp"
+	return f"{app_origin(settings, app)}{app_prefix(settings, app)}/mcp"
 
 
 def resource_metadata_url(settings: Settings, app: App) -> str:
 	"""Outside `/.well-known`, which a Frappe site answers itself. Clients follow the 401's pointer."""
-	return f"{app_origin(settings, app)}/{app.slug}/oauth-protected-resource"
+	return f"{app_origin(settings, app)}{app_prefix(settings, app)}/oauth-protected-resource"
 
 
 def protected_resource_metadata(settings: Settings, app: App) -> dict:

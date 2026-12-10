@@ -124,11 +124,11 @@ def test_notifications_get_no_answer(client):
 
 def test_every_tool_is_labelled_for_review(client):
 	tools = rpc(client, "tools/list").json()["result"]["tools"]
-	assert len(tools) == 10
+	assert len(tools) == 11
 	assert "delete_record" not in {tool["name"] for tool in tools}
 	for tool in tools:
 		hints = tool["annotations"]
-		assert tool["title"] and tool["description"]
+		assert tool["title"] and tool["description"].startswith("Use this")
 		assert {type(hints[key]) for key in ("readOnlyHint", "destructiveHint", "openWorldHint")} == {bool}
 		assert hints["openWorldHint"] is False
 		assert tool["inputSchema"]["additionalProperties"] is False
@@ -216,3 +216,29 @@ def test_site_on_a_private_network_is_never_called(site):
 	result = call(make_client(site, resolver=private), "count_records", {"doctype": "CRM Deal"})
 	assert result["content"][0]["text"] == SITE_UNREACHABLE
 	assert site.calls == []
+
+
+def test_exactly_one_read_only_profile_tool(client):
+	tools = rpc(client, "tools/list").json()["result"]["tools"]
+	profiles = [tool for tool in tools if tool.get("_meta", {}).get("openai/profile") is True]
+	assert [tool["name"] for tool in profiles] == ["get_profile"]
+	profile = profiles[0]
+	assert profile["inputSchema"]["properties"] == {}
+	assert profile["outputSchema"]["required"] == ["id"]
+	assert profile["annotations"]["readOnlyHint"] is True
+
+
+def test_profile_is_the_signed_in_user_on_this_site(client, site):
+	site.reply = lambda body: httpx.Response(200, json=ok({"result": "jane@acme.test"}))
+	result = call(client, "get_profile", {})
+	assert site.calls[-1][1]["params"]["arguments"]["method"] == "frappe.auth.get_logged_user"
+	assert result["structuredContent"] == {
+		"id": f"{SITE}:jane@acme.test",
+		"email": "jane@acme.test",
+		"nickname": f"jane@acme.test on {SITE}",
+	}
+
+
+def test_profile_never_answers_for_a_guest(client, site):
+	site.reply = lambda body: httpx.Response(200, json=ok({"result": "Guest"}))
+	assert call(client, "get_profile", {})["isError"] is True

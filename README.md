@@ -55,7 +55,7 @@ pilot frappe --site mcp.bom.frappe.cloud set-config mcp_gateway_app_origins '{"c
 pilot frappe --site mcp.bom.frappe.cloud set-config mcp_gateway_openai_challenges '{"crm": "<token from the OpenAI portal>"}' --parse
 ```
 
-The plugin's MCP URL is then `https://crm.mcp.bom.frappe.cloud/crm/mcp`. Connections made at the old address must connect again. Frappe answers every `GET /.well-known/...` itself, so the app answers the challenge from a `before_request` hook.
+On its own host an app also serves at the root, so the plugin's MCP URL is `https://crm.mcp.bom.frappe.cloud/mcp`, with its metadata at `/oauth-protected-resource`. `/crm/mcp` keeps working there. Connections made at the old address must connect again. Frappe answers every `GET /.well-known/...` itself, so the app answers the challenge from a `before_request` hook.
 
 ## Sign in
 
@@ -86,6 +86,8 @@ frappe.get_doc(
 Each app has a fixed list of tools in `tools.py`, each mapped onto a tool of the site's own MCP server (Frappe v16). The gateway answers `initialize`, `server/discover`, `ping` and `tools/list` itself, in both MCP versions Frappe supports, and forwards only `tools/call`. Arguments are checked against the tool's schema first, so a call outside the app's tools never reaches the site. Responses drop internal fields and turn HTML into plain text.
 
 CRM has 10 tools and no delete: list, get and count records, record fields, activity, create and update records, add a comment, convert a lead to a deal, add a contact to a deal.
+
+Every app also has `get_profile`, which tells ChatGPT which user and site a connection acts as.
 
 Helpdesk, at `/helpdesk/mcp`, has 10 tools and no delete: list, get and count records, record fields, a ticket's conversation, create and update records, reply to a ticket, add an internal note, assign a ticket.
 

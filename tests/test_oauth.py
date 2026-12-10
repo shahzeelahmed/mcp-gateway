@@ -220,7 +220,7 @@ def test_sites_on_their_own_domain(client, address):
 
 def test_the_gateway_app_hosts_are_refused(site):
 	client = make_client(site, app_origins={"crm": "https://crm.mcp.frappe.cloud"})
-	params = authorize_params(registered(client), resource="https://crm.mcp.frappe.cloud/crm/mcp")
+	params = authorize_params(registered(client), resource="https://crm.mcp.frappe.cloud/mcp")
 	page = client.get("/authorize", params=params)
 	response = client.post("/authorize", data={"consent": consent_token(page), "action": "frappe_cloud"})
 	return_to = query(response)["return_to"]
