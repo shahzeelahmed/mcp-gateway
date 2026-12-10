@@ -5,6 +5,8 @@ import socket
 from collections.abc import Awaitable, Callable
 from urllib.parse import urlsplit
 
+import httpx
+
 AUTHORIZE_PATH = "/api/method/frappe.integrations.oauth2.authorize"
 TOKEN_PATH = "/api/method/frappe.integrations.oauth2.get_token"
 REVOKE_PATH = "/api/method/frappe.integrations.oauth2.revoke_token"
@@ -38,11 +40,32 @@ async def resolve_host(host: str) -> list[str]:
 	return [info[4][0] for info in infos]
 
 
-async def ensure_public(host: str, resolver: Resolver = resolve_host) -> None:
+async def ensure_public(host: str, resolver: Resolver = resolve_host) -> list[str]:
 	"""Refuse hosts that resolve to private, loopback, link-local or metadata addresses."""
 	addresses = await resolver(host)
 	if not addresses or not all(ipaddress.ip_address(address).is_global for address in addresses):
 		raise InvalidSite
+	return addresses
+
+
+async def post_to_site(
+	http: httpx.AsyncClient, host: str, path: str, resolver: Resolver = resolve_host, **kwargs
+) -> httpx.Response:
+	"""POST to the address that was checked. A second DNS lookup could answer with a private one."""
+	address = (await ensure_public(host, resolver))[0]
+	netloc = f"[{address}]" if ":" in address else address
+	headers = kwargs.pop("headers", {}) | {"Host": host}
+	return await http.post(
+		f"https://{netloc}{path}", headers=headers, extensions={"sni_hostname": host}, **kwargs
+	)
+
+
+def outbound_client(timeout: float, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
+	"""One client for every user's calls, so it keeps no cookies: a site could set one for its parent domain."""
+	from http.cookiejar import CookieJar, DefaultCookiePolicy
+
+	no_cookies = CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))
+	return httpx.AsyncClient(timeout=timeout, follow_redirects=False, cookies=no_cookies, transport=transport)
 
 
 def site_url(host: str, path: str) -> str:
