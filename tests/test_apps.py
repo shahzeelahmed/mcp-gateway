@@ -149,3 +149,13 @@ def test_a_builder_snapshot_carries_its_label():
 	]
 	assert arguments["method"] == "create_manual_snapshot"
 	assert arguments["args"] == {"label": "Before hero edit"}
+
+
+def test_only_tools_that_reach_outside_the_site_are_open_world():
+	open_world = {
+		(slug, tool.name)
+		for slug, app in APPS.items()
+		for tool in app.tools
+		if tool.definition(app.scope)["annotations"]["openWorldHint"]
+	}
+	assert open_world == {("helpdesk", "reply_to_ticket"), ("builder", "publish_page")}
