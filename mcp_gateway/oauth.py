@@ -19,6 +19,7 @@ from mcp_gateway.sites import (
 	InvalidSite,
 	ensure_public,
 	normalize_site,
+	post_to_site,
 	site_url,
 )
 from mcp_gateway.tokens import InvalidToken
@@ -322,8 +323,9 @@ def open_sealed(request: Request, purpose: str, value) -> dict:
 
 async def site_token(request: Request, host: str, data: dict) -> dict:
 	try:
-		await ensure_public(host, request.app.state.resolver)
-		response = await request.app.state.http.post(site_url(host, TOKEN_PATH), data=data)
+		response = await post_to_site(
+			request.app.state.http, host, TOKEN_PATH, request.app.state.resolver, data=data
+		)
 	except (InvalidSite, httpx.HTTPError) as error:
 		raise OAuthError("temporarily_unavailable", 503) from error
 	if response.status_code >= 500:
@@ -376,7 +378,8 @@ async def revoke_on_site(request: Request, claims: dict, site_token_value: str, 
 		"client_id": APPS[claims["app"]].site_client_id,
 	}
 	try:
-		await ensure_public(claims["site"], request.app.state.resolver)
-		await request.app.state.http.post(site_url(claims["site"], REVOKE_PATH), data=data)
+		await post_to_site(
+			request.app.state.http, claims["site"], REVOKE_PATH, request.app.state.resolver, data=data
+		)
 	except InvalidSite, httpx.HTTPError:
 		pass

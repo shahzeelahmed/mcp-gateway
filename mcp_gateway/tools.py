@@ -20,6 +20,8 @@ class Tool:
 	from_site: Callable[[dict, dict], dict] | None = None
 	output_schema: dict | None = None
 	profile: bool = False
+	# Reaches people or places outside the site, such as emailing a customer or publishing a page.
+	open_world: bool = False
 
 	def input_schema(self) -> dict:
 		return {
@@ -40,7 +42,7 @@ class Tool:
 				"title": self.title,
 				"readOnlyHint": self.read_only,
 				"destructiveHint": self.destructive,
-				"openWorldHint": False,
+				"openWorldHint": self.open_world,
 			},
 			"securitySchemes": [{"type": "oauth2", "scopes": [scope]}],
 		}
@@ -258,7 +260,7 @@ CRM_TOOLS = (
 		title="Add a comment",
 		description=(
 			"Use this to add a short comment to a lead's or deal's timeline. Calling it again adds another comment. "
-			"For something the user will want to find later, create an FCRM Note instead."
+			"Mentioning someone with @ notifies them. For something the user will want to find later, create an FCRM Note instead."
 		),
 		properties={
 			"doctype": {"type": "string", "enum": ["CRM Lead", "CRM Deal"]},
@@ -366,6 +368,7 @@ HELPDESK_TOOLS = (
 		required=("name", "message"),
 		read_only=False,
 		destructive=True,
+		open_world=True,
 		to_site=lambda args: ("call_document_method", document_method("HD Ticket", "reply_via_agent")(args)),
 	),
 	Tool(
@@ -605,6 +608,7 @@ BUILDER_TOOLS = (
 		required=("name",),
 		read_only=False,
 		destructive=True,
+		open_world=True,
 		to_site=lambda args: ("call_document_method", document_method("Builder Page", "publish")(args)),
 	),
 )
