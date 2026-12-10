@@ -10,7 +10,7 @@ from starlette.responses import JSONResponse, Response
 from mcp_gateway import __version__
 from mcp_gateway.apps import App
 from mcp_gateway.responses import clean, plain_text
-from mcp_gateway.sites import MCP_PATH, InvalidSite, ensure_public, site_url
+from mcp_gateway.sites import MCP_PATH, InvalidSite, post_to_site
 from mcp_gateway.tools import Tool
 
 LATEST_VERSION = "2026-07-28"
@@ -187,10 +187,14 @@ async def forward(request: Request, claims: dict, site_tool: str, arguments: dic
 	}
 	headers = {"Authorization": f"Bearer {claims['st']}", "Accept": "application/json"}
 	try:
-		await ensure_public(site, request.app.state.resolver)
-		url = site_url(site, MCP_PATH)
-		response = await request.app.state.http.post(
-			url, json=body, headers=headers, timeout=SITE_TOOL_TIMEOUT
+		response = await post_to_site(
+			request.app.state.http,
+			site,
+			MCP_PATH,
+			request.app.state.resolver,
+			json=body,
+			headers=headers,
+			timeout=SITE_TOOL_TIMEOUT,
 		)
 	except InvalidSite, httpx.HTTPError:
 		return error_result(SITE_UNREACHABLE)
