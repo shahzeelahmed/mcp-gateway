@@ -1,4 +1,6 @@
-from urllib.parse import urlsplit
+import hashlib
+import hmac
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 import pytest
@@ -12,8 +14,14 @@ from mcp_gateway.sites import AUTHORIZE_PATH
 CENTRAL = "https://cloud.example.com"
 
 
-def make_client(central_url=CENTRAL):
-	settings = Settings(issuer=ISSUER, keys={"k1": b"k" * 32}, current_key="k1", central_url=central_url)
+def make_client(central_url=CENTRAL, central_secret=None):
+	settings = Settings(
+		issuer=ISSUER,
+		keys={"k1": b"k" * 32},
+		current_key="k1",
+		central_url=central_url,
+		central_secret=central_secret,
+	)
 	http = httpx.AsyncClient(transport=httpx.MockTransport(FakeSite()))
 	return TestClient(
 		create_app(settings, http=http, resolver=public), base_url=ISSUER, follow_redirects=False
@@ -89,3 +97,38 @@ def test_return_from_another_browser_is_refused(client):
 def test_return_with_a_bad_site_is_refused(client):
 	return_to = query(to_frappe_cloud(client))["return_to"]
 	assert client.get(f"{return_to}&site=localhost").status_code == 400
+
+
+def signed(return_to, site, secret="shh"):
+	"""The way back as Frappe Cloud sends it."""
+	signature = hmac.new(secret.encode(), f"{return_to}\n{site}".encode(), hashlib.sha256).hexdigest()
+	return f"{return_to}&{urlencode({'site': site, 'site_signature': signature})}"
+
+
+def test_a_site_signed_by_frappe_cloud_continues_to_its_sign_in():
+	client = make_client(central_secret="shh")
+	return_to = query(to_frappe_cloud(client))["return_to"]
+	location = urlsplit(client.get(signed(return_to, SITE)).headers["location"])
+	assert (location.hostname, location.path) == (SITE, AUTHORIZE_PATH)
+
+
+def test_the_sites_own_copy_of_the_signed_site_is_accepted():
+	client = make_client(central_secret="shh")
+	return_to = query(to_frappe_cloud(client))["return_to"]
+	assert client.get(f"{signed(return_to, SITE)}&site={SITE}").status_code == 303
+
+
+@pytest.mark.parametrize(
+	"tamper",
+	[
+		lambda return_to: f"{return_to}&site={SITE}",
+		lambda return_to: signed(return_to, SITE).replace(SITE, "other.example.com"),
+		lambda return_to: signed(return_to, SITE, secret="guess"),
+		lambda return_to: f"{signed(return_to, SITE)}&site=other.example.com",
+	],
+	ids=["unsigned", "edited site", "wrong secret", "disagreeing copy"],
+)
+def test_a_site_frappe_cloud_did_not_sign_is_refused(tamper):
+	client = make_client(central_secret="shh")
+	return_to = query(to_frappe_cloud(client))["return_to"]
+	assert client.get(tamper(return_to)).status_code == 400

@@ -33,6 +33,7 @@ def settings_from_site_config(conf: Mapping, site_url: str) -> Settings:
 		"GATEWAY_ISSUER": conf.get("mcp_gateway_issuer") or site_url,
 		"GATEWAY_KEYS": conf.get("mcp_gateway_keys") or "",
 		"GATEWAY_CENTRAL_URL": conf.get("mcp_gateway_central_url") or "",
+		"GATEWAY_CENTRAL_SECRET": conf.get("mcp_gateway_central_secret") or "",
 		"GATEWAY_OPENAI_CHALLENGE": conf.get("mcp_gateway_openai_challenge") or "",
 		"GATEWAY_OPENAI_CHALLENGES": pairs(conf.get("mcp_gateway_openai_challenges")),
 		"GATEWAY_APP_ORIGINS": pairs(conf.get("mcp_gateway_app_origins")),

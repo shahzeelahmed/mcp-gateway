@@ -203,13 +203,17 @@ def to_frappe_cloud(request: Request, claims: dict) -> Response:
 	flow = {key: value for key, value in claims.items() if key != "nonce"} | {"return_nonce": return_nonce}
 	query = {
 		"product": APPS[claims["app"]].central_product,
-		"return_to": f"{settings.issuer}/connect/return?{urlencode({'flow': return_nonce})}",
+		"return_to": return_url(settings, return_nonce),
 		"utm_source": client_source(claims),
 	}
 	response = RedirectResponse(f"{settings.central_url}/dashboard/onboarding/site?{urlencode(query)}", 303)
 	set_cookie(request, response, "gw_flow", request.app.state.sealer.seal("flow", flow, FLOW_TTL), FLOW_TTL)
 	clear_cookie(request, response, "gw_consent")
 	return response
+
+
+def return_url(settings, return_nonce: str) -> str:
+	return f"{settings.issuer}/connect/return?{urlencode({'flow': return_nonce})}"
 
 
 def client_source(claims: dict) -> str:
@@ -227,10 +231,26 @@ async def connect_return(request: Request) -> Response:
 	if not hmac.compare_digest(request.query_params.get("flow", ""), flow.get("return_nonce", "")):
 		return error_page("This sign in did not match. Start again from your AI app.")
 	try:
-		host = await checked_site(request, request.query_params.get("site", ""))
+		host = await checked_site(request, central_site(request, flow["return_nonce"]))
 	except InvalidSite:
 		return error_page("Frappe Cloud returned a site this connection can't use.", app=APPS[flow["app"]])
 	return start_site_sign_in(request, flow, host)
+
+
+def central_site(request: Request, return_nonce: str) -> str:
+	"""The site Frappe Cloud chose. With `central_secret` set, Frappe Cloud's signature over the way back and the
+	site must match. The site may add its own copy of `site`, which must agree."""
+	settings = request.app.state.settings
+	sites = set(request.query_params.getlist("site"))
+	if len(sites) != 1:
+		raise InvalidSite
+	site = sites.pop()
+	if settings.central_secret:
+		message = f"{return_url(settings, return_nonce)}\n{site}".encode()
+		expected = hmac.new(settings.central_secret.encode(), message, hashlib.sha256).hexdigest()
+		if not hmac.compare_digest(request.query_params.get("site_signature", ""), expected):
+			raise InvalidSite
+	return site
 
 
 def start_site_sign_in(request: Request, claims: dict, host: str) -> Response:
