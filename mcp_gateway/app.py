@@ -19,7 +19,7 @@ from mcp_gateway.metadata import (
 	resource_url,
 )
 from mcp_gateway.oauth import authorize, connect_return, register_client, revoke, site_callback, token
-from mcp_gateway.sites import Resolver, resolve_host
+from mcp_gateway.sites import Resolver, outbound_client, resolve_host
 from mcp_gateway.tokens import InvalidToken, Sealer
 
 INVALID_REQUEST = -32600
@@ -36,7 +36,7 @@ def create_app(
 	app = Starlette(routes=routes())
 	app.state.settings = settings
 	app.state.sealer = Sealer(settings.keys, settings.current_key)
-	app.state.http = http or httpx.AsyncClient(timeout=SITE_TIMEOUT, follow_redirects=False)
+	app.state.http = http or outbound_client(SITE_TIMEOUT)
 	app.state.resolver = resolver or resolve_host
 	app.state.clients = ClientResolver(app.state.sealer, app.state.http, settings.cimd_hosts)
 	return app

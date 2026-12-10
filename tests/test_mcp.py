@@ -141,7 +141,8 @@ def test_tool_list_drops_cache_fields_on_the_older_version(client):
 def test_list_records_calls_the_site_with_its_token(client, site):
 	result = call(client, "list_records", {"doctype": "CRM Lead"})
 	request, body = site.calls[-1]
-	assert request.url.path == MCP_PATH and request.url.host == SITE
+	assert request.url.path == MCP_PATH and request.url.host == "93.184.216.34"
+	assert request.headers["host"] == SITE and request.extensions["sni_hostname"] == SITE
 	assert request.headers["authorization"] == "Bearer site-token"
 	assert body["params"] == {"name": "list_documents", "arguments": {"doctype": "CRM Lead", "limit": 20}}
 	assert result["structuredContent"] == {
