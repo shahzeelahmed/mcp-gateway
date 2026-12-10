@@ -18,6 +18,8 @@ class Settings:
 	terms_url: str | None = None
 	cimd_hosts: tuple[str, ...] = ("chatgpt.com", "claude.ai")
 	central_url: str | None = None
+	# Shared with Frappe Cloud, which signs the site it sends back with it.
+	central_secret: str | None = None
 	# Per app, by slug: its own https origin, and the OpenAI domain-verification token served there.
 	app_origins: dict[str, str] = field(default_factory=dict)
 	openai_challenges: dict[str, str] = field(default_factory=dict)
@@ -40,6 +42,7 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
 		terms_url=env.get("GATEWAY_TERMS_URL") or None,
 		cimd_hosts=parse_list(env.get("GATEWAY_CIMD_HOSTS", "chatgpt.com,claude.ai")),
 		central_url=(env.get("GATEWAY_CENTRAL_URL") or "").rstrip("/") or None,
+		central_secret=env.get("GATEWAY_CENTRAL_SECRET") or None,
 		app_origins={
 			slug: parse_issuer(url) for slug, url in parse_pairs(env.get("GATEWAY_APP_ORIGINS", "")).items()
 		},
